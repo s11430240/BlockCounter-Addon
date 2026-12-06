@@ -1,9 +1,9 @@
 {
   "name": "block-counter-addon",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "BlockCounter Minecraft Bedrock Addon",
   "scripts": {
-    "build": "bestzip BlockCounter.mcaddon BlockCounter_BP/ BlockCounter_RP/"
+    "build": "node scripts/generate-block-icon-map.js && bestzip BlockCounter.mcaddon BlockCounter_BP/ BlockCounter_RP/"
   },
   "devDependencies": {
     "bestzip": "^2.2.1"

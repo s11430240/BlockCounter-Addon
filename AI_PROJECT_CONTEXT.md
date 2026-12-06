@@ -15,7 +15,7 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 - 背包與選定界伏盒／箱子／木桶等容器的缺料比對
 - 區域清空、填滿與指定方塊替換
 
-目前版本：`1.1.6`。
+目前版本：`1.1.7`。
 
 ## 2. 技術與環境
 
@@ -27,6 +27,7 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 - 建置工具：npm 與 `bestzip`
 - 建置指令：`npm run build`
 - 建置產物：`BlockCounter.mcaddon`
+- 建置會先執行 `scripts/generate-block-icon-map.js`，檢查材質索引、RP texture aliases、四組 render-controller arrays 與 BP property range，並產生 BP 使用的圖示索引模組。
 
 ### 建置後提交與推送規則
 
@@ -64,11 +65,12 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 物品右鍵透過 `world.afterEvents.itemUse` 或 `world.afterEvents.playerInteractWithBlock` 呼叫共同的 `handleToolInteraction()`。
 
-全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom` 與 `custom:multi_face`。材質索引範圍目前是 `0~276`。索引必須與：
+全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom` 與 `custom:multi_face`。材質索引範圍目前是 `0~291`。索引必須與：
 
 1. `BLOCK_TEXTURE_TABLE` 的 index
-2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_276`
-3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_276`
+2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_291`
+3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_291`
+4. BP property range 上限及 build 產生的 `block_texture_icons.js`
 
 三者保持一致，否則投影材質可能顯示錯誤。
 
@@ -157,7 +159,9 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 2. `resolveNonFullBlockAlias()` 後綴自動推算
 3. 找不到時使用 index `0` 的未知材質診斷貼圖，並在遊戲聊天欄列出無對應的方塊 ID
 
-材質診斷會依字母順序分批列出全部未知方塊 ID，每則最多 4 種，避免聊天訊息截斷。新增方塊材質時也要確認其牆壁變體是否需要明確加到 `BLOCK_TEXTURE_TABLE`。
+材質診斷會依字母順序分批列出全部未知方塊 ID，每則最多 4 種，避免聊天訊息截斷。過濾設定內的「稽核所有可用方塊材質」會透過 `BlockTypes.getAll()` 掃描目前世界可用的方塊，列出所有仍未映射的 ID。新增方塊材質時也要確認其牆壁、階梯、半磚及其他非完整變體是否需要明確加到 `BLOCK_TEXTURE_TABLE` 或別名規則。
+
+過濾方塊選擇器與統計結果中的選區圖示清單使用 `ActionFormData.button(text, iconPath)` 顯示圖示；`getBlockIconPath()` 先走相同的 `getTextureIndexForBlock()`，再從建置產生的 `BLOCK_TEXTURE_ICON_PATHS` 取得原版貼圖路徑。點選選區方塊圖示可快速加入統計過濾清單。
 
 一般方塊使用單一貼圖；支援多面材質的方塊會透過 `tex_index`、`tex_side`、`tex_top`、`tex_bottom` 與 `multi_face` 選擇各面貼圖。工作台、箱子、砂岩等方塊的側面方向仍屬近似呈現。
 
@@ -271,7 +275,7 @@ index `0` 的 `hologram_unknown.png` 是未知材質診斷貼圖；找不到有�
 1. 需要改的是資料定義、Script API 邏輯、資源材質，還是 UI。
 2. 是否涉及玩家狀態，並確認需要存於哪個 `Map`。
 3. 是否涉及方塊旋轉，並確認座標與 permutation 都同步。
-4. 是否涉及新增材質，並確認 0~276 索引及四組 render-controller arrays 完整同步。
+4. 是否涉及新增材質，並確認 0~291 索引、圖示生成資料及四組 render-controller arrays 完整同步；`npm run build` 會在封包前驗證這些設定。
 5. 是否涉及世界直接修改，並確認 Undo 快照在操作前完成。
 
 修改後至少執行：

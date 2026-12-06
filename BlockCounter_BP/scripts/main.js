@@ -12,8 +12,9 @@ import {
     ModalFormData, 
     ActionFormData 
 } from "@minecraft/server-ui";
+import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.1.6";
+const BLOCKCOUNTER_VERSION = "1.1.7";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -124,7 +125,7 @@ const BLOCK_TEXTURE_TABLE = [
     [61, ["minecraft:crafting_table"]],
     [62, ["minecraft:ice"]],
     [63, ["minecraft:packed_ice"]],
-    [64, ["minecraft:snow", "minecraft:snow_block"]],
+    [64, ["minecraft:snow", "minecraft:snow_block", "minecraft:snow_layer"]],
     [65, ["minecraft:clay"]],
     [66, ["minecraft:netherrack"]],
     [67, ["minecraft:soul_sand"]],
@@ -336,7 +337,22 @@ const BLOCK_TEXTURE_TABLE = [
     [273, ["minecraft:sandstone_top"]],
     [274, ["minecraft:sandstone_bottom"]],
     [275, ["minecraft:red_sandstone_top"]],
-    [276, ["minecraft:red_sandstone_bottom"]]
+    [276, ["minecraft:red_sandstone_bottom"]],
+    [277, ["minecraft:cinnabar_bricks", "minecraft:cinnabar_brick_wall"]],
+    [278, ["minecraft:mud_bricks", "minecraft:mud_brick_wall"]],
+    [279, ["minecraft:resin_bricks", "minecraft:resin_brick_wall"]],
+    [280, ["minecraft:sulfur_bricks", "minecraft:sulfur_brick_wall"]],
+    [281, ["minecraft:iron_bars"]],
+    [282, ["minecraft:rail"]],
+    [283, ["minecraft:golden_rail", "minecraft:powered_rail"]],
+    [284, ["minecraft:detector_rail"]],
+    [285, ["minecraft:activator_rail"]],
+    [286, ["minecraft:prismarine_bricks"]],
+    [287, ["minecraft:dark_prismarine"]],
+    [288, ["minecraft:cut_sandstone", "minecraft:chiseled_sandstone"]],
+    [289, ["minecraft:smooth_sandstone"]],
+    [290, ["minecraft:cut_red_sandstone", "minecraft:chiseled_red_sandstone"]],
+    [291, ["minecraft:smooth_red_sandstone"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -349,6 +365,22 @@ for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
     }
 }
 
+function getBlockIconPath(typeId, permutation) {
+    const textureIndex = getTextureIndexForBlock(typeId, permutation);
+    return BLOCK_TEXTURE_ICON_PATHS[textureIndex] ?? BLOCK_TEXTURE_ICON_PATHS[UNKNOWN_TEXTURE_INDEX];
+}
+
+function sendUnknownTextureDiagnostics(player, unknownTypes, label = "材質診斷") {
+    const sortedTypes = [...new Set(unknownTypes)].sort();
+    const chunkSize = 4;
+    const chunkCount = Math.ceil(sortedTypes.length / chunkSize);
+    for (let offset = 0; offset < sortedTypes.length; offset += chunkSize) {
+        const chunkIndex = Math.floor(offset / chunkSize) + 1;
+        const types = sortedTypes.slice(offset, offset + chunkSize).join(", ");
+        player.sendMessage(`§c[${label} ${chunkIndex}/${chunkCount}] 找不到材質索引 (${sortedTypes.length} 種)：${types}`);
+    }
+}
+
 /**
  * 依方塊 typeId 找出對應的材質索引；找不到時回傳診斷貼圖索引。
  */
@@ -357,6 +389,23 @@ const CARPET_COLOR_NAMES = [
     "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
     "silver", "cyan", "purple", "blue", "brown", "green", "red", "black"
 ];
+const LEGACY_BLOCK_TEXTURE_DEFAULTS = {
+    "minecraft:planks": 12,
+    "minecraft:wooden_door": 136,
+    "minecraft:wooden_button": 12,
+    "minecraft:bed": 209,
+    "minecraft:carpet": 37
+};
+const SANDSTONE_FACE_TEXTURES = {
+    "minecraft:sandstone": { side: 259, top: 273, bottom: 274 },
+    "minecraft:cut_sandstone": { side: 288, top: 273, bottom: 274 },
+    "minecraft:chiseled_sandstone": { side: 288, top: 273, bottom: 274 },
+    "minecraft:smooth_sandstone": { side: 289, top: 273, bottom: 274 },
+    "minecraft:red_sandstone": { side: 260, top: 275, bottom: 276 },
+    "minecraft:cut_red_sandstone": { side: 290, top: 275, bottom: 276 },
+    "minecraft:chiseled_red_sandstone": { side: 290, top: 275, bottom: 276 },
+    "minecraft:smooth_red_sandstone": { side: 291, top: 275, bottom: 276 }
+};
 
 const DOOR_TEXTURE_PAIRS = {
     "minecraft:wooden_door": [136, 147],
@@ -451,6 +500,10 @@ function getTextureIndexForBlock(typeId, permutation) {
         }
     }
 
+    if (LEGACY_BLOCK_TEXTURE_DEFAULTS[typeId] !== undefined) {
+        return LEGACY_BLOCK_TEXTURE_DEFAULTS[typeId];
+    }
+
     if (BLOCK_TEXTURE_INDEX_MAP.has(typeId)) return BLOCK_TEXTURE_INDEX_MAP.get(typeId);
 
     const aliasId = resolveNonFullBlockAlias(typeId);
@@ -464,13 +517,8 @@ function getTextureFacesForBlock(typeId, permutation) {
     const faces = { side: baseIndex, top: baseIndex, bottom: baseIndex, multiFace: false };
     const states = permutation ? permutation.getAllStates() : {};
 
-    if (typeId === "minecraft:sandstone") {
-        faces.top = 273;
-        faces.bottom = 274;
-        faces.multiFace = true;
-    } else if (typeId === "minecraft:red_sandstone") {
-        faces.top = 275;
-        faces.bottom = 276;
+    if (SANDSTONE_FACE_TEXTURES[typeId]) {
+        Object.assign(faces, SANDSTONE_FACE_TEXTURES[typeId]);
         faces.multiFace = true;
     } else if (typeId === "minecraft:cactus") {
         faces.top = 241;
@@ -612,6 +660,13 @@ const BLOCK_FALLBACK_MAP = {
     "minecraft:lantern": "minecraft:iron_block",
     "minecraft:soul_lantern": "minecraft:iron_block",
     "minecraft:chain": "minecraft:iron_block",
+    "minecraft:light_weighted_pressure_plate": "minecraft:gold_block",
+    "minecraft:heavy_weighted_pressure_plate": "minecraft:iron_block",
+    "minecraft:lever": "minecraft:cobblestone",
+    "minecraft:tripwire_hook": "minecraft:iron_block",
+    "minecraft:redstone_wire": "minecraft:redstone_ore",
+    "minecraft:repeater": "minecraft:redstone_ore",
+    "minecraft:comparator": "minecraft:redstone_ore",
     "minecraft:scaffolding": "minecraft:oak_planks",
     "minecraft:ladder": "minecraft:oak_planks",
     "minecraft:torch": "minecraft:glowstone",
@@ -671,18 +726,32 @@ const BLOCK_FALLBACK_MAP = {
 // 木頭類方塊，去掉結構後綴會得到樹種名稱，直接補上 "_planks"
 const WOOD_SPECIES = new Set([
     "oak", "spruce", "birch", "jungle", "acacia", "dark_oak",
-    "crimson", "warped", "mangrove", "cherry", "bamboo"
+    "crimson", "warped", "mangrove", "cherry", "bamboo", "pale_oak", "poplar"
 ]);
 
 // 去掉結構後綴後名稱對不上完整方塊命名的特例，直接指定完整方塊 id
 const IRREGULAR_BASE_BLOCK = {
     "stone": "minecraft:stone",
+    "stone_block": "minecraft:stone",
+    "double_stone": "minecraft:stone",
     "cobblestone": "minecraft:cobblestone",
     "mossy_cobblestone": "minecraft:mossy_cobblestone",
     "stone_brick": "minecraft:stone_bricks",
     "mossy_stone_brick": "minecraft:mossy_stone_bricks",
+    "end_stone_brick": "minecraft:end_bricks",
+    "prismarine_brick": "minecraft:prismarine_bricks",
     "brick": "minecraft:bricks",
     "nether_brick": "minecraft:nether_bricks",
+    "deepslate_brick": "minecraft:deepslate_bricks",
+    "deepslate_tile": "minecraft:deepslate_tiles",
+    "tuff_brick": "minecraft:tuff_bricks",
+    "polished_blackstone_brick": "minecraft:polished_blackstone_bricks",
+    "smooth_sandstone": "minecraft:sandstone",
+    "cut_sandstone": "minecraft:sandstone",
+    "chiseled_sandstone": "minecraft:sandstone",
+    "smooth_red_sandstone": "minecraft:red_sandstone",
+    "cut_red_sandstone": "minecraft:red_sandstone",
+    "chiseled_red_sandstone": "minecraft:red_sandstone",
     "quartz": "minecraft:quartz_block",
     "purpur": "minecraft:purpur_block",
     "granite": "minecraft:granite",
@@ -693,6 +762,10 @@ const IRREGULAR_BASE_BLOCK = {
     "polished_andesite": "minecraft:polished_andesite",
     "iron": "minecraft:iron_block",
     "gold": "minecraft:gold_block",
+    "cinnabar_brick": "minecraft:cinnabar_bricks",
+    "mud_brick": "minecraft:mud_bricks",
+    "resin_brick": "minecraft:resin_bricks",
+    "sulfur_brick": "minecraft:sulfur_bricks",
     // 沒有樹種名稱的舊版通用木製按鈕/壓力板，一律用橡木代表
     "wooden": "minecraft:oak_planks",
     "wood": "minecraft:oak_planks"
@@ -709,6 +782,7 @@ const NON_FULL_BLOCK_SUFFIXES = [
     "_trapdoor",
     "_door",
     "_pane",
+    "_hanging_sign", "_standing_sign", "_sign",
     "_carpet"
 ];
 
@@ -729,7 +803,9 @@ function resolveNonFullBlockAlias(typeId) {
     }
 
     // 2. 字典裡沒有的話，再用後綴自動推算
-    const bareId = typeId.includes(":") ? typeId.split(":")[1] : typeId;
+    const namespaceSeparator = typeId.indexOf(":");
+    const namespace = namespaceSeparator === -1 ? "minecraft" : typeId.slice(0, namespaceSeparator);
+    const bareId = namespaceSeparator === -1 ? typeId : typeId.slice(namespaceSeparator + 1);
     let result = null;
 
     for (const suffix of NON_FULL_BLOCK_SUFFIXES) {
@@ -738,13 +814,11 @@ function resolveNonFullBlockAlias(typeId) {
         const base = bareId.slice(0, -suffix.length);
 
         if (WOOD_SPECIES.has(base)) {
-            result = `minecraft:${base}_planks`;
-        } else if (IRREGULAR_BASE_BLOCK[base]) {
+            result = `${namespace}:${base}_planks`;
+        } else if (namespace === "minecraft" && IRREGULAR_BASE_BLOCK[base]) {
             result = IRREGULAR_BASE_BLOCK[base];
         } else {
-            // 沒有特例對照時，先試著直接把 base 當作完整方塊 id 猜一次
-            // (例如 "sandstone_stairs" -> "minecraft:sandstone")
-            result = `minecraft:${base}`;
+            result = `${namespace}:${base}`;
         }
         break;
     }
@@ -1082,14 +1156,7 @@ function refreshHologramEntities(player, preview) {
     });
 
     if (unknownTextureTypes.size > 0) {
-        const unknownTypes = [...unknownTextureTypes].sort();
-        const chunkSize = 4;
-        const chunkCount = Math.ceil(unknownTypes.length / chunkSize);
-        for (let offset = 0; offset < unknownTypes.length; offset += chunkSize) {
-            const chunkIndex = Math.floor(offset / chunkSize) + 1;
-            const types = unknownTypes.slice(offset, offset + chunkSize).join(", ");
-            player.sendMessage(`§c[材質診斷 ${chunkIndex}/${chunkCount}] 找不到材質索引 (${unknownTypes.length} 種)：${types}`);
-        }
+        sendUnknownTextureDiagnostics(player, [...unknownTextureTypes]);
     }
 }
 
@@ -1867,6 +1934,7 @@ function showResult(player, total, counts, layerCounts, info) {
     form.button("📋 複製目前區域");
     form.button("🥞 查看 Y 軸分層數據");
     form.button("📢 發送總清單至聊天室");
+    form.button("🖼️ 查看選區方塊圖示／快速過濾");
 
     safeShowForm(player, form, (res) => {
         if (res.selection === 1) {
@@ -1876,6 +1944,84 @@ function showResult(player, total, counts, layerCounts, info) {
             showLayerResult(player, layerCounts, info);
         } else if (res.selection === 3) {
             world.sendMessage(`§e[${player.name} 的區域建材清單]\n` + body.replace(/§[0-9a-fk-r]/g, ""));
+        } else if (res.selection === 4) {
+            openRegionBlockIconPicker(player, total, counts, layerCounts, info);
+        }
+    });
+}
+
+function openRegionBlockIconPicker(player, total, counts, layerCounts, info, query = "", page = 0) {
+    const filterList = getPlayerFilterList(player.id);
+    const normalizedQuery = query.trim().toLowerCase();
+    const blockIds = Object.keys(counts)
+        .filter((id) => counts[id] > 0)
+        .sort((a, b) => a.localeCompare(b));
+    const matchingIds = normalizedQuery
+        ? blockIds.filter((id) => id.toLowerCase().includes(normalizedQuery))
+        : blockIds;
+    const pageSize = 18;
+    const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
+    const currentPage = Math.max(0, Math.min(page, pageCount - 1));
+    const pageIds = matchingIds.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+
+    const form = new ActionFormData();
+    form.title("選取範圍方塊圖示");
+    form.body(
+        `選區方塊 ${blockIds.length} 種 | 搜尋：${normalizedQuery || "全部"}\n` +
+        `結果 ${matchingIds.length} 種 | 第 ${currentPage + 1}/${pageCount} 頁\n` +
+        "點擊圖示可將該方塊加入統計過濾清單。"
+    );
+    form.button("🔎 搜尋選區方塊");
+
+    const actions = [];
+    for (const id of pageIds) {
+        form.button(
+            `${id.replace("minecraft:", "")} × ${formatItemAmount(counts[id])}`,
+            getBlockIconPath(id)
+        );
+        actions.push({ type: "block", id });
+    }
+
+    if (currentPage > 0) {
+        form.button("⬅ 上一頁");
+        actions.push({ type: "page", page: currentPage - 1 });
+    }
+    if (currentPage + 1 < pageCount) {
+        form.button("下一頁 ➡");
+        actions.push({ type: "page", page: currentPage + 1 });
+    }
+    form.button("返回統計結果");
+    actions.push({ type: "back" });
+
+    safeShowForm(player, form, (response) => {
+        if (response.selection === 0) {
+            const searchForm = new ModalFormData();
+            searchForm.title("搜尋選區方塊");
+            searchForm.textField("輸入方塊名稱或 ID", "例如：stone、glass", query);
+            safeShowForm(player, searchForm, (searchResponse) => {
+                const searchTerm = String(searchResponse.formValues[0] ?? "").trim();
+                openRegionBlockIconPicker(player, total, counts, layerCounts, info, searchTerm, 0);
+            });
+            return;
+        }
+
+        const action = actions[response.selection - 1];
+        if (!action) return;
+        if (action.type === "block") {
+            if (!filterList.includes(action.id)) {
+                filterList.push(action.id);
+                player.sendMessage(`§a[設定] 已將 ${action.id} 加入過濾清單。`);
+            }
+
+            const selection = playerSelections.get(player.id);
+            if (!selection || !selection.p1 || !selection.p2) return;
+            const updated = getAreaBlockCounts(player, selection.p1, selection.p2);
+            const updatedTotal = Object.values(updated.counts).reduce((sum, count) => sum + count, 0);
+            showResult(player, updatedTotal, updated.counts, updated.layerCounts, updated.info);
+        } else if (action.type === "page") {
+            openRegionBlockIconPicker(player, total, counts, layerCounts, info, query, action.page);
+        } else {
+            showResult(player, total, counts, layerCounts, info);
         }
     });
 }
@@ -1929,6 +2075,7 @@ function openFilterMenu(player) {
     form.body(body);
     form.button("➕ 新增過濾方塊");
     form.button("📚 從方塊清單直接選取");
+    form.button("🧪 稽核所有可用方塊材質");
     form.button("➖ 移除過濾方塊");
     form.button("🔄 重置為預設清單");
     form.button("返回主選單");
@@ -1939,15 +2086,40 @@ function openFilterMenu(player) {
         } else if (res.selection === 1) {
             openBlockFilterPicker(player);
         } else if (res.selection === 2) {
-            openRemoveFilterForm(player);
+            auditAvailableBlockTextureMappings(player);
+            openFilterMenu(player);
         } else if (res.selection === 3) {
+            openRemoveFilterForm(player);
+        } else if (res.selection === 4) {
             playerFilterLists.set(player.id, [...DEFAULT_FILTER_LIST]);
             player.sendMessage("§a[設定] 過濾清單已重置！");
             openFilterMenu(player);
-        } else if (res.selection === 4) {
+        } else if (res.selection === 5) {
             openMainMenu(player);
         }
     });
+}
+
+function auditAvailableBlockTextureMappings(player) {
+    let blockIds;
+    try {
+        blockIds = BlockTypes.getAll()
+            .map((blockType) => blockType.id)
+            .filter((id) => id !== "minecraft:air");
+    } catch (error) {
+        console.warn(`[BlockCounter] 無法稽核方塊材質對應: ${error}`);
+        player.sendMessage("§c[錯誤] 無法載入世界可用方塊清單，請確認目前 Minecraft 版本支援新版 Script API。");
+        return;
+    }
+
+    const unknownTypes = blockIds.filter((id) => getTextureIndexForBlock(id) === UNKNOWN_TEXTURE_INDEX);
+    if (unknownTypes.length === 0) {
+        player.sendMessage(`§a[材質稽核] 已檢查 ${blockIds.length} 種方塊，全部都有材質索引。`);
+        return;
+    }
+
+    player.sendMessage(`§e[材質稽核] 已檢查 ${blockIds.length} 種方塊，尚有 ${unknownTypes.length} 種未映射：`);
+    sendUnknownTextureDiagnostics(player, unknownTypes, "材質稽核");
 }
 
 function openBlockFilterPicker(player, query = "", page = 0) {
@@ -1985,7 +2157,10 @@ function openBlockFilterPicker(player, query = "", page = 0) {
     const actions = [];
     for (const id of pageIds) {
         const alreadyFiltered = filterList.includes(id);
-        form.button(`${alreadyFiltered ? "✓ " : ""}${id.replace("minecraft:", "")}`);
+        form.button(
+            `${alreadyFiltered ? "✓ " : ""}${id.replace("minecraft:", "")}`,
+            getBlockIconPath(id)
+        );
         actions.push({ type: "block", id });
     }
 
