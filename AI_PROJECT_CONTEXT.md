@@ -40,14 +40,14 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 - `BlockCounter_BP/`：行為包
   - `manifest.json`：BP 套件資訊、腳本模組與 Script API 依賴
   - `blocks/block_counter.json`：自訂方塊定義
-  - `entities/hologram_block.json`：全息方塊實體定義，包含材質索引 property
+  - `entities/hologram_block.json`：全息方塊實體定義，包含材質、形狀與連接狀態 properties
   - `items/`：統計工具、選區工具、缺料比對器的物品定義
   - `scripts/main.js`：所有遊戲邏輯、選單、複製／貼上、統計、編輯與全息投影
 - `BlockCounter_RP/`：資源包
   - `manifest.json`：RP 套件資訊
   - `entity/hologram_block.entity.json`：全息實體材質、幾何與 render controller 連結
-  - `models/entity/hologram_cube.geo.json`：完整立方體幾何
-  - `render_controllers/hologram_block.render_controllers.json`：依材質索引選擇貼圖
+  - `models/entity/hologram_cube.geo.json`：完整方塊與常見非完整方塊共用幾何部件
+  - `render_controllers/hologram_block.render_controllers.json`：依材質索引及形狀／連接狀態選擇貼圖與幾何部件
   - `textures/item_texture.json`：三種自訂物品圖示的 atlas 名稱
   - `textures/blocks/hologram_unknown.png`：未知方塊材質備援貼圖
   - `textures/items/`：三種物品圖示
@@ -65,14 +65,14 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 物品右鍵透過 `world.afterEvents.itemUse` 或 `world.afterEvents.playerInteractWithBlock` 呼叫共同的 `handleToolInteraction()`。
 
-全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom` 與 `custom:multi_face`。材質索引範圍目前是 `0~291`。索引必須與：
+全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom`、`custom:multi_face`、`custom:shape_index` 與四個 `custom:connection_*`。材質索引範圍是 `0~291`，形狀索引範圍是 `0~20`。材質索引必須與：
 
 1. `BLOCK_TEXTURE_TABLE` 的 index
 2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_291`
 3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_291`
 4. BP property range 上限及 build 產生的 `block_texture_icons.js`
 
-三者保持一致，否則投影材質可能顯示錯誤。
+材質索引與圖示資料保持一致；形狀索引則必須與 `HOLOGRAM_SHAPE`、RP model bones、render-controller part visibility 和 BP properties 同步。
 
 ## 5. `main.js` 核心資料結構
 
@@ -133,27 +133,26 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 - 正規化 P1／P2 為最小／最大座標
 - 記錄不含 air 的方塊相對座標與原始 permutation
-- 記錄複製時玩家朝向，供貼上時計算相對旋轉
 - 將資料存入 `playerClipboards`
 
 複製流程只掃描選區中的方塊（`dimension.getBlock()`）；展示框等實體不會被複製或投影。要支援實體需另行實作實體快照、旋轉與放置流程。
 
 選區工具在未蹲下且剪貼簿有資料時，右鍵方塊會設定投影基準點。點擊面會套用外側偏移，避免投影埋入目標方塊內。
 
-投影支援 `0°、90°、180°、270°`。座標旋轉與方塊 permutation 都會同步處理，以維持門、樓梯、原木等方塊朝向。
+每次新建或重新設定投影起點時，preview rotation 固定初始化為 `0°`，不使用玩家朝向或前次殘留角度。投影建立後仍支援 `0°、90°、180°、270°` 手動旋轉；座標、方向性幾何與貼上 permutation 會同步旋轉。
 
 投影會透過 `refreshHologramEntities()` 重建全息實體：
 
 - 依分層設定略過方塊
 - 略過 air
 - 略過目標世界座標已是相同方塊的格子
-- 設定材質 index 與相對座標 dynamic properties
+- 設定材質 index、依方塊狀態選出的 `shape_index`、連接旗標與相對座標 dynamic properties
 
 每個全息實體記錄 ownerId 與 relX／relY／relZ，Easy-Place 可反查要放置的原始方塊。
 
 ### 非完整方塊材質備援
 
-全息實體只有完整方塊材質貼圖。遇到階梯、半磚、門、柵欄、牆、按鈕、地毯等方塊時，`main.js` 使用：
+全息實體以 `shape_index` 和來源 permutation 狀態選擇常見幾何部件，包括半磚、階梯、牆、柵欄、玻璃窗格、地毯／壓力板、門／活板門、按鈕、火把、軌道、招牌、燈籠及常見植物。牆、柵欄與窗格依來源 permutation 可取得的連接狀態顯示對應方向的部件。若方塊有自訂模型或未涵蓋的狀態，形狀仍以最近似的通用幾何呈現；材質備援仍依序使用：
 
 1. `BLOCK_FALLBACK_MAP` 明確對應
 2. `resolveNonFullBlockAlias()` 後綴自動推算
@@ -161,7 +160,7 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 材質診斷會依字母順序分批列出全部未知方塊 ID，每則最多 4 種，避免聊天訊息截斷。過濾設定內的「稽核所有可用方塊材質」會透過 `BlockTypes.getAll()` 掃描目前世界可用的方塊，列出所有仍未映射的 ID。新增方塊材質時也要確認其牆壁、階梯、半磚及其他非完整變體是否需要明確加到 `BLOCK_TEXTURE_TABLE` 或別名規則。
 
-過濾方塊選擇器與統計結果中的選區圖示清單使用 `ActionFormData.button(text, iconPath)` 顯示圖示；`getBlockIconPath()` 先走相同的 `getTextureIndexForBlock()`，再從建置產生的 `BLOCK_TEXTURE_ICON_PATHS` 取得原版貼圖路徑。點選選區方塊圖示可快速加入統計過濾清單。
+過濾方塊選擇器、統計結果材料清單與選區圖示清單使用 `ActionFormData.button(text, iconPath)` 顯示圖示；`getBlockIconPath()` 先走相同的 `getTextureIndexForBlock()`，再從建置產生的 `BLOCK_TEXTURE_ICON_PATHS` 取得原版貼圖路徑。最近點選／已過濾方塊維持在選擇清單最前方。
 
 一般方塊使用單一貼圖；支援多面材質的方塊會透過 `tex_index`、`tex_side`、`tex_top`、`tex_bottom` 與 `multi_face` 選擇各面貼圖。工作台、箱子、砂岩等方塊的側面方向仍屬近似呈現。
 
@@ -249,7 +248,7 @@ index `0` 的 `hologram_unknown.png` 是未知材質診斷貼圖；找不到有�
 - 複製、投影與 Undo 的資料沒有世界儲存或資料庫持久化。
 - 結構複製只保存方塊與 permutation，不保存實體、方塊實體內詳細資料、容器內容或其他複雜 NBT 類資料。
 - 一次 Undo 只保存最近一次貼上／區域編輯操作。
-- 非完整方塊投影是近似完整方塊材質，不保證形狀完全一致。
+- 非完整方塊使用通用模型幾何近似常見形狀；Script API 未提供自訂實體直接讀取 vanilla block mesh 的功能，特殊模型或所有狀態細節不保證與原版逐面完全一致。
 - 複製投影只處理方塊，不包含展示框等實體。
 - 缺料比對會比對方塊 typeId；特殊方塊、物品形式與方塊 ID 不一致時可能需要額外對應。
 - 區域清空／填滿／替換會直接修改世界，僅可透過最近一次快照 Undo。
@@ -263,7 +262,7 @@ index `0` 的 `hologram_unknown.png` 是未知材質診斷貼圖；找不到有�
 - 修改材質：檢查前述三個材質索引陣列／mapping。
 - 修改非完整方塊：優先修改 `BLOCK_FALLBACK_MAP`，再檢查 suffix matching。
 - 修改區域上限：同步修改 `MAX_BLOCK_LIMIT` 與所有超限提示／統計邏輯。
-- 修改貼上旋轉：檢查 `rotateRelCoords()`、`rotatePermutation()` 與 `getPlayerCardinalDirection()`。
+- 修改貼上旋轉：檢查 `setPlacementTarget()` 的 0° 初始化、`rotateRelCoords()`、`rotatePermutation()` 與 `getHologramShape()`。
 - 修改生存建造：檢查 `placeOneBlockFromInventory()`、`tryPlaceSingleHologramBlock()` 與 `buildFromInventoryBottomUp()`。
 - 修改選區邊框：檢查 `startBorderParticles()`、`clearPlayerBorder()` 與 `playerIntervals`。
 - 修改缺料比對：檢查 `checkContainerOrArea()`、`giveMissingItems()` 與容器判斷 `isContainer()`。

@@ -5,6 +5,7 @@ const root = path.resolve(__dirname, "..");
 const mainScriptPath = path.join(root, "BlockCounter_BP", "scripts", "main.js");
 const entityPath = path.join(root, "BlockCounter_RP", "entity", "hologram_block.entity.json");
 const controllerPath = path.join(root, "BlockCounter_RP", "render_controllers", "hologram_block.render_controllers.json");
+const geometryPath = path.join(root, "BlockCounter_RP", "models", "entity", "hologram_cube.geo.json");
 const behaviorEntityPath = path.join(root, "BlockCounter_BP", "entities", "hologram_block.json");
 const outputPath = path.join(root, "BlockCounter_BP", "scripts", "block_texture_icons.js");
 
@@ -107,6 +108,52 @@ for (const propertyName of [
     }
 }
 
+const shapeMatch = mainScript.match(/const HOLOGRAM_SHAPE = \{([\s\S]*?)\n\};/);
+if (!shapeMatch) throw new Error("HOLOGRAM_SHAPE was not found in main.js.");
+const shapeIndexes = [...shapeMatch[1].matchAll(/:\s*(\d+)/g)].map((match) => Number(match[1])).sort((a, b) => a - b);
+const maxShapeIndex = Math.max(...shapeIndexes);
+if (JSON.stringify(shapeIndexes) !== JSON.stringify(Array.from({ length: maxShapeIndex + 1 }, (_, index) => index))) {
+    throw new Error("HOLOGRAM_SHAPE indexes must be unique and contiguous from 0.");
+}
+const shapeProperty = properties["custom:shape_index"];
+if (!shapeProperty || shapeProperty.range[0] !== 0 || shapeProperty.range[1] !== maxShapeIndex) {
+    throw new Error(`custom:shape_index range must be [0, ${maxShapeIndex}].`);
+}
+
+const shapeConnections = ["north", "south", "east", "west"];
+for (const direction of shapeConnections) {
+    const propertyName = `custom:connection_${direction}`;
+    if (!properties[propertyName] || properties[propertyName].range[0] !== 0 || properties[propertyName].range[1] !== 1) {
+        throw new Error(`${propertyName} must have range [0, 1].`);
+    }
+}
+
+const geometry = JSON.parse(fs.readFileSync(geometryPath, "utf8"));
+const geometryDefinition = geometry["minecraft:geometry"].find(
+    (definition) => definition.description.identifier === "geometry.hologram_cube"
+);
+if (!geometryDefinition) throw new Error("geometry.hologram_cube is missing.");
+const geometryBones = new Set(geometryDefinition.bones.map((bone) => bone.name));
+const shapeBones = [
+    "slab_bottom", "slab_top", "thin_surface", "stairs_bottom", "stairs_top",
+    "wall_post", "wall_north", "wall_south", "wall_east", "wall_west",
+    "fence_post", "fence_north", "fence_south", "fence_east", "fence_west",
+    "pane_post", "pane_north", "pane_south", "pane_east", "pane_west",
+    "door_panel", "trapdoor_bottom", "trapdoor_top", "trapdoor_open",
+    "button", "torch", "rail", "sign", "chain", "fence_gate", "lantern", "plant_cross"
+];
+for (const boneName of shapeBones) {
+    if (!geometryBones.has(boneName)) throw new Error(`Shape geometry bone is missing: ${boneName}`);
+}
+
+const baseController = controller["render_controllers"]["controller.render.hologram_block"];
+const visibleParts = new Set(baseController.part_visibility.flatMap((visibility) => Object.keys(visibility)));
+for (const boneName of shapeBones) {
+    if (!visibleParts.has(boneName)) {
+        throw new Error(`Render controller has no visibility rule for shape bone: ${boneName}`);
+    }
+}
+
 const fallbackMatch = mainScript.match(/const BLOCK_FALLBACK_MAP = \{([\s\S]*?)\n\};/);
 if (!fallbackMatch) throw new Error("BLOCK_FALLBACK_MAP was not found in main.js.");
 const fallbackJson = fallbackMatch[1]
@@ -159,4 +206,4 @@ const generated = [
     ""
 ].join("\n");
 fs.writeFileSync(outputPath, generated, "utf8");
-console.log(`Validated ${mappedIds.size} mapped block IDs and ${maxIndex + 1} synchronized texture icons.`);
+console.log(`Validated ${mappedIds.size} mapped block IDs, ${maxIndex + 1} texture icons, and ${shapeBones.length} shape bones.`);

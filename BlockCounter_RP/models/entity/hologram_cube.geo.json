@@ -94,6 +94,202 @@
               "uv": { "down": {"uv": [0, 0], "uv_size": [16, 16]} }
             }
           ]
+        },
+        {
+          "name": "slab_bottom",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 0, -8], "size": [16, 8, 16], "uv": [0, 0]}]
+        },
+        {
+          "name": "slab_top",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 8, -8], "size": [16, 8, 16], "uv": [0, 0]}]
+        },
+        {
+          "name": "thin_surface",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 0, -8], "size": [16, 1, 16], "uv": [0, 0]}]
+        },
+        {
+          "name": "stairs_bottom",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-8, 0, -8], "size": [16, 8, 16], "uv": [0, 0]},
+            {"origin": [-8, 8, -8], "size": [16, 8, 8], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "stairs_top",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-8, 8, -8], "size": [16, 8, 16], "uv": [0, 0]},
+            {"origin": [-8, 0, 0], "size": [16, 8, 8], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "wall_post",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-2, 0, -2], "size": [4, 16, 4], "uv": [0, 0]}]
+        },
+        {
+          "name": "wall_north",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-2, 0, -8], "size": [4, 12, 6], "uv": [0, 0]}]
+        },
+        {
+          "name": "wall_south",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-2, 0, 2], "size": [4, 12, 6], "uv": [0, 0]}]
+        },
+        {
+          "name": "wall_east",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [2, 0, -2], "size": [6, 12, 4], "uv": [0, 0]}]
+        },
+        {
+          "name": "wall_west",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 0, -2], "size": [6, 12, 4], "uv": [0, 0]}]
+        },
+        {
+          "name": "fence_post",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-2, 0, -2], "size": [4, 16, 4], "uv": [0, 0]}]
+        },
+        {
+          "name": "fence_north",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-1, 5, -8], "size": [2, 3, 6], "uv": [0, 0]},
+            {"origin": [-1, 10, -8], "size": [2, 3, 6], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "fence_south",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-1, 5, 2], "size": [2, 3, 6], "uv": [0, 0]},
+            {"origin": [-1, 10, 2], "size": [2, 3, 6], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "fence_east",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [2, 5, -1], "size": [6, 3, 2], "uv": [0, 0]},
+            {"origin": [2, 10, -1], "size": [6, 3, 2], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "fence_west",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-8, 5, -1], "size": [6, 3, 2], "uv": [0, 0]},
+            {"origin": [-8, 10, -1], "size": [6, 3, 2], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "pane_post",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-1, 0, -1], "size": [2, 16, 2], "uv": [0, 0]}]
+        },
+        {
+          "name": "pane_north",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-0.5, 0, -8], "size": [1, 16, 6], "uv": [0, 0]}]
+        },
+        {
+          "name": "pane_south",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-0.5, 0, 2], "size": [1, 16, 6], "uv": [0, 0]}]
+        },
+        {
+          "name": "pane_east",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [2, 0, -0.5], "size": [6, 16, 1], "uv": [0, 0]}]
+        },
+        {
+          "name": "pane_west",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 0, -0.5], "size": [6, 16, 1], "uv": [0, 0]}]
+        },
+        {
+          "name": "door_panel",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-7, 0, -0.5], "size": [14, 16, 1], "uv": [0, 0]}]
+        },
+        {
+          "name": "trapdoor_bottom",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 0, -8], "size": [16, 2, 16], "uv": [0, 0]}]
+        },
+        {
+          "name": "trapdoor_top",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 14, -8], "size": [16, 2, 16], "uv": [0, 0]}]
+        },
+        {
+          "name": "trapdoor_open",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-8, 0, -0.5], "size": [16, 16, 2], "uv": [0, 0]}]
+        },
+        {
+          "name": "button",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-2, 5, -8], "size": [4, 4, 2], "uv": [0, 0]}]
+        },
+        {
+          "name": "torch",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-1, 1, -1], "size": [2, 10, 2], "uv": [0, 0]}]
+        },
+        {
+          "name": "rail",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-5, 0, -8], "size": [1, 1, 16], "uv": [0, 0]},
+            {"origin": [4, 0, -8], "size": [1, 1, 16], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "sign",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-8, 4, -1], "size": [16, 8, 2], "uv": [0, 0]},
+            {"origin": [-1, 0, -1], "size": [2, 4, 2], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "chain",
+          "pivot": [0, 0, 0],
+          "cubes": [{"origin": [-1, 0, -1], "size": [2, 16, 2], "uv": [0, 0]}]
+        },
+        {
+          "name": "fence_gate",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-7, 0, -1], "size": [2, 16, 2], "uv": [0, 0]},
+            {"origin": [5, 0, -1], "size": [2, 16, 2], "uv": [0, 0]},
+            {"origin": [-5, 5, -1], "size": [10, 3, 2], "uv": [0, 0]},
+            {"origin": [-5, 10, -1], "size": [10, 3, 2], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "lantern",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-4, 4, -4], "size": [8, 8, 8], "uv": [0, 0]},
+            {"origin": [-2, 2, -2], "size": [4, 2, 4], "uv": [0, 0]},
+            {"origin": [-1, 12, -1], "size": [2, 3, 2], "uv": [0, 0]}
+          ]
+        },
+        {
+          "name": "plant_cross",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {"origin": [-8, 0, -0.5], "size": [16, 16, 1], "uv": [0, 0]},
+            {"origin": [-0.5, 0, -8], "size": [1, 16, 16], "uv": [0, 0]}
+          ]
         }
       ]
     }

@@ -37,7 +37,6 @@ const playerIntervals = new Map();
 const playerFilterLists = new Map();
 const playerClipboards = new Map();
 const playerPreviews = new Map();
-const playerPendingRotations = new Map();
 const activeHologramEntities = new Map();
 
 // 儲存每個玩家上一次操作前區域的方塊數據 (Undo 機制)
@@ -368,6 +367,137 @@ for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
 function getBlockIconPath(typeId, permutation) {
     const textureIndex = getTextureIndexForBlock(typeId, permutation);
     return BLOCK_TEXTURE_ICON_PATHS[textureIndex] ?? BLOCK_TEXTURE_ICON_PATHS[UNKNOWN_TEXTURE_INDEX];
+}
+
+const HOLOGRAM_SHAPE = {
+    FULL: 0,
+    SLAB_BOTTOM: 1,
+    SLAB_TOP: 2,
+    THIN_SURFACE: 3,
+    STAIRS_BOTTOM: 4,
+    STAIRS_TOP: 5,
+    WALL: 6,
+    FENCE: 7,
+    PANE: 8,
+    DOOR: 9,
+    TRAPDOOR_BOTTOM: 10,
+    TRAPDOOR_TOP: 11,
+    TRAPDOOR_OPEN: 12,
+    BUTTON: 13,
+    TORCH: 14,
+    RAIL: 15,
+    SIGN: 16,
+    CHAIN: 17,
+    FENCE_GATE: 18,
+    LANTERN: 19,
+    PLANT: 20
+};
+
+const HOLOGRAM_DIRECTION_YAW = { south: 0, west: 90, north: 180, east: 270 };
+const LEGACY_STAIR_DIRECTIONS = ["east", "west", "south", "north"];
+const CROSS_SHAPE_BLOCK_IDS = new Set([
+    "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern",
+    "minecraft:dead_bush", "minecraft:dandelion", "minecraft:poppy", "minecraft:blue_orchid",
+    "minecraft:allium", "minecraft:azure_bluet", "minecraft:red_tulip", "minecraft:orange_tulip",
+    "minecraft:white_tulip", "minecraft:pink_tulip", "minecraft:oxeye_daisy", "minecraft:cornflower",
+    "minecraft:lily_of_the_valley", "minecraft:wither_rose", "minecraft:torchflower",
+    "minecraft:red_mushroom", "minecraft:brown_mushroom", "minecraft:crimson_fungus",
+    "minecraft:warped_fungus", "minecraft:crimson_roots", "minecraft:warped_roots"
+]);
+
+function getHologramShape(typeId, permutation, projectionRotation) {
+    const states = permutation ? permutation.getAllStates() : {};
+    const stateValue = (...keys) => {
+        for (const key of keys) {
+            if (states[key] !== undefined) return states[key];
+            if (states[`minecraft:${key}`] !== undefined) return states[`minecraft:${key}`];
+        }
+        return undefined;
+    };
+    const isEnabled = (value) => value === true || value === 1 || value === "true";
+    const isTopHalf = () => {
+        const half = stateValue("vertical_half");
+        return half === "top" || isEnabled(stateValue("top_slot_bit", "upside_down_bit"));
+    };
+
+    let shapeIndex = HOLOGRAM_SHAPE.FULL;
+    if (typeId.includes("double") && typeId.endsWith("_slab")) {
+        shapeIndex = HOLOGRAM_SHAPE.FULL;
+    } else if (typeId.endsWith("_slab") || typeId === "minecraft:wooden_slab" || typeId === "minecraft:stone_block_slab") {
+        shapeIndex = isTopHalf() ? HOLOGRAM_SHAPE.SLAB_TOP : HOLOGRAM_SHAPE.SLAB_BOTTOM;
+    } else if (typeId.endsWith("_stairs")) {
+        shapeIndex = isTopHalf() ? HOLOGRAM_SHAPE.STAIRS_TOP : HOLOGRAM_SHAPE.STAIRS_BOTTOM;
+    } else if (typeId.endsWith("_wall")) {
+        shapeIndex = HOLOGRAM_SHAPE.WALL;
+    } else if (typeId.endsWith("_fence_gate")) {
+        shapeIndex = HOLOGRAM_SHAPE.FENCE_GATE;
+    } else if (typeId.endsWith("_fence")) {
+        shapeIndex = HOLOGRAM_SHAPE.FENCE;
+    } else if (typeId.endsWith("_pane") || typeId === "minecraft:iron_bars") {
+        shapeIndex = HOLOGRAM_SHAPE.PANE;
+    } else if (
+        typeId.endsWith("_carpet") || typeId.endsWith("_pressure_plate") ||
+        typeId === "minecraft:snow_layer" || typeId === "minecraft:redstone_wire" ||
+        typeId === "minecraft:tripwire"
+    ) {
+        shapeIndex = HOLOGRAM_SHAPE.THIN_SURFACE;
+    } else if (typeId.endsWith("_door")) {
+        shapeIndex = HOLOGRAM_SHAPE.DOOR;
+    } else if (typeId.endsWith("_trapdoor")) {
+        shapeIndex = isEnabled(stateValue("open_bit", "open")) ? HOLOGRAM_SHAPE.TRAPDOOR_OPEN :
+            isTopHalf() ? HOLOGRAM_SHAPE.TRAPDOOR_TOP : HOLOGRAM_SHAPE.TRAPDOOR_BOTTOM;
+    } else if (typeId.endsWith("_button") || typeId === "minecraft:lever") {
+        shapeIndex = HOLOGRAM_SHAPE.BUTTON;
+    } else if (typeId.endsWith("_torch") || typeId === "minecraft:torch" || typeId === "minecraft:end_rod") {
+        shapeIndex = HOLOGRAM_SHAPE.TORCH;
+    } else if (typeId.endsWith("_rail") || typeId === "minecraft:rail") {
+        shapeIndex = HOLOGRAM_SHAPE.RAIL;
+    } else if (typeId.endsWith("_sign") || typeId.endsWith("_hanging_sign")) {
+        shapeIndex = HOLOGRAM_SHAPE.SIGN;
+    } else if (typeId === "minecraft:chain") {
+        shapeIndex = HOLOGRAM_SHAPE.CHAIN;
+    } else if (typeId === "minecraft:lantern" || typeId === "minecraft:soul_lantern") {
+        shapeIndex = HOLOGRAM_SHAPE.LANTERN;
+    } else if (CROSS_SHAPE_BLOCK_IDS.has(typeId) || typeId.endsWith("_sapling") || typeId.endsWith("_flower")) {
+        shapeIndex = HOLOGRAM_SHAPE.PLANT;
+    }
+
+    let direction = stateValue("cardinal_direction", "facing_direction", "block_face", "torch_facing_direction");
+    const legacyStairDirection = stateValue("weirdo_direction");
+    if (typeof legacyStairDirection === "number") {
+        direction = LEGACY_STAIR_DIRECTIONS[legacyStairDirection] ?? direction;
+    }
+    if (typeof direction === "number") {
+        direction = ({ 2: "north", 3: "south", 4: "west", 5: "east" })[direction] ?? "south";
+    }
+    const yaw = HOLOGRAM_DIRECTION_YAW[direction] ?? 0;
+    const railDirection = stateValue("rail_direction");
+    const railYaw = railDirection === "east_west" || railDirection === "ascending_east" ||
+        railDirection === "ascending_west" ? 90 : 0;
+    const rotatesWithFacing = [
+        HOLOGRAM_SHAPE.STAIRS_BOTTOM, HOLOGRAM_SHAPE.STAIRS_TOP, HOLOGRAM_SHAPE.FENCE,
+        HOLOGRAM_SHAPE.FENCE_GATE, HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.BUTTON,
+        HOLOGRAM_SHAPE.TORCH, HOLOGRAM_SHAPE.RAIL, HOLOGRAM_SHAPE.SIGN
+    ].includes(shapeIndex);
+
+    const connections = {};
+    for (const directionName of ["north", "south", "east", "west"]) {
+        const connection = stateValue(
+            `wall_connection_type_${directionName}`,
+            `connection_type_${directionName}`,
+            `${directionName}_connection`,
+            directionName
+        );
+        connections[directionName] = connection === undefined ? 0 :
+            (connection === "none" || connection === "false" ? 0 :
+                (typeof connection === "number" ? Number(connection !== 0) : (isEnabled(connection) || typeof connection === "string" ? 1 : 0)));
+    }
+
+    return {
+        shapeIndex,
+        yaw: rotatesWithFacing ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0,
+        connections
+    };
 }
 
 function sendUnknownTextureDiagnostics(player, unknownTypes, label = "材質診斷") {
@@ -969,16 +1099,6 @@ function getMinMax(p1, p2) {
     };
 }
 
-function getPlayerCardinalDirection(player) {
-    const yRot = player.getRotation().y;
-    const normY = (yRot % 360 + 360) % 360;
-    
-    if (normY >= 45 && normY < 135) return 1; // 西 (-X)
-    if (normY >= 135 && normY < 225) return 2; // 北 (-Z)
-    if (normY >= 225 && normY < 315) return 3; // 東 (+X)
-    return 0;                                  // 南 (+Z)
-}
-
 /**
  * 依角度差旋轉相對座標 (relX, relZ)。
  * 注意：這裡的 rotation 必須是「目前方向 - 複製當下方向」的差值 (0~3)，
@@ -1108,6 +1228,13 @@ function refreshHologramEntities(player, preview) {
 
             createdEntities.push(holo);
 
+            const shape = getHologramShape(b.typeId, b.permutation, rotation);
+            try {
+                holo.setRotation({ x: 0, y: shape.yaw });
+            } catch (error) {
+                console.warn(`[BlockCounter] 無法設定 ${b.typeId} 投影方向: ${error}`);
+            }
+
             // 依實際方塊 typeId 設定材質索引 entity property，
             // render controller 會依此索引切換成對應的貼圖陣列成員，
             // 使全息投影的材質與被複製/選取的方塊材質一致。
@@ -1116,7 +1243,7 @@ function refreshHologramEntities(player, preview) {
             if (textureIndex === UNKNOWN_TEXTURE_INDEX) {
                 unknownTextureTypes.add(b.typeId);
             }
-            pendingTextureProperties.push({ entity: holo, typeId: b.typeId, textureIndex, faces });
+            pendingTextureProperties.push({ entity: holo, typeId: b.typeId, textureIndex, faces, shape });
 
             // 記錄這個全息實體對應投影裡的哪一個相對座標，
             // 讓玩家右鍵點擊這個實體時，能反查出該放哪個真實方塊 (Easy-Place)。
@@ -1142,6 +1269,10 @@ function refreshHologramEntities(player, preview) {
                 entry.entity.setProperty("custom:tex_top", entry.faces.top);
                 entry.entity.setProperty("custom:tex_bottom", entry.faces.bottom);
                 entry.entity.setProperty("custom:multi_face", entry.faces.multiFace ? 1 : 0);
+                entry.entity.setProperty("custom:shape_index", entry.shape.shapeIndex);
+                for (const direction of ["north", "south", "east", "west"]) {
+                    entry.entity.setProperty(`custom:connection_${direction}`, entry.shape.connections[direction]);
+                }
             } catch (error) {
                 texturePropertyErrors.push(`${entry.typeId}: ${error}`);
             }
@@ -1200,16 +1331,10 @@ function handleToolInteraction(player, item, hitBlock, face) {
             // 這樣你才能隨時蹲下重新框選/測量別的區域，
             // 不會不小心把蹲下點擊也誤判成「投影放出」，
             // 導致舊投影跟新框選的區域疊在一起變成破圖。
-            const clip = playerClipboards.get(pId);
-            const currentDirection = getPlayerCardinalDirection(player);
-            const sourceDirection = clip.sourceDirection ?? 0;
-            // 用「目前面向」與「複製當下面向」的差值來旋轉，
-            // 這樣只要貼上時跟複製時面向同一個方向，角度差=0，完全不旋轉。
-            const rotationDifference = (currentDirection - sourceDirection + 4) % 4;
             // 用點擊面偏移，讓結構「蓋在」點擊的方塊之上/外側，
             // 而不是直接嵌入該方塊本身 (修正投影高度低了一格的問題)
             const targetPos = applyFaceOffset(blockPos, face);
-            setPlacementTarget(player, targetPos, rotationDifference);
+            setPlacementTarget(player, targetPos);
             return;
         }
 
@@ -1306,16 +1431,10 @@ function copyArea(player, p1, p2) {
             y: p1.y - minY,
             z: p1.z - minZ
         },
-        blocks: blocks,
-        // 記錄複製當下玩家面向的方向，貼上時要用「目前方向 - 這個方向」的差值
-        // 來旋轉，而不是直接套用貼上當下的絕對方向，否則複製與貼上時
-        // 只要朝向剛好不是「南(0)」，即使貼上時面向跟複製時完全相同，
-        // 也會被誤判成需要旋轉，導致投影無故轉了 90 度。
-        sourceDirection: getPlayerCardinalDirection(player)
+        blocks: blocks
     };
 
     playerClipboards.set(player.id, clipboardData);
-    playerPendingRotations.set(player.id, 0);
     player.sendMessage(`§a[系統] 已成功複製區域！共包含 ${blocks.length} 個方塊。`);
     player.sendMessage(`§e▶ 請拿「選區工具」對目標位置右鍵，即可確定貼上起點！`);
 }
@@ -1507,18 +1626,16 @@ function buildFromInventoryBottomUp(player, preview) {
     }
 }
 
-function setPlacementTarget(player, targetPos, rotation = 0) {
+function setPlacementTarget(player, targetPos) {
     const clip = playerClipboards.get(player.id);
     if (!clip) return;
-    rotation = (rotation + (playerPendingRotations.get(player.id) ?? 0)) % 4;
-    playerPendingRotations.set(player.id, 0);
 
     const previewData = {
         origin: targetPos,
         size: clip.size,
         anchor: clip.anchor,
         blocks: clip.blocks,
-        rotation: rotation,
+        rotation: 0,
         layerFilter: -1
     };
 
@@ -1770,7 +1887,7 @@ function openMainMenu(player) {
     const p1Text = sel.p1 ? `${sel.p1.x}, ${sel.p1.y}, ${sel.p1.z}` : "未設定";
     const p2Text = sel.p2 ? `${sel.p2.x}, ${sel.p2.y}, ${sel.p2.z}` : "未設定";
     const clipText = clip ? `已複製 (${clip.blocks.length} 個方塊)` : "無";
-    const rotation = preview?.rotation ?? playerPendingRotations.get(player.id) ?? 0;
+    const rotation = preview?.rotation ?? 0;
     const rotText = `${((rotation % 4 + 4) % 4) * 90}°`;
 
     const form = new ActionFormData();
@@ -1850,7 +1967,6 @@ function openMainMenu(player) {
             playerSelections.delete(player.id);
             playerClipboards.delete(player.id);
             playerPreviews.delete(player.id);
-            playerPendingRotations.delete(player.id);
             clearPlayerBorder(player.id);
             clearHologramEntities(player.id, player);
             player.sendMessage("§e[系統] 已清除所有座標與投影狀態，蹲下+右鍵可重新框選 P1/P2。");
@@ -1871,9 +1987,7 @@ function openMainMenu(player) {
  */
 function rotatePreviewInPlace(player, preview) {
     if (!preview) {
-        const rotation = ((playerPendingRotations.get(player.id) ?? 0) + 1) % 4;
-        playerPendingRotations.set(player.id, rotation);
-        player.sendMessage(`§b[投影] 已設定待放置角度 ${rotation * 90}°`);
+        player.sendMessage("§e[投影] 新投影固定從 0° 開始；請先設定放置位置，再使用旋轉功能。");
         system.run(() => openMainMenu(player));
         return;
     }
@@ -1914,37 +2028,68 @@ function openPlacementCoordForm(player) {
             return;
         }
 
-        const rotation = preview ? preview.rotation : 0;
-        setPlacementTarget(player, { x, y, z }, rotation);
+        setPlacementTarget(player, { x, y, z });
     });
 }
 
-function showResult(player, total, counts, layerCounts, info) {
+function showResult(player, total, counts, layerCounts, info, page = 0) {
+    const entries = Object.entries(counts)
+        .filter(([, amount]) => amount > 0)
+        .sort(([a], [b]) => a.localeCompare(b));
+    const pageSize = 14;
+    const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+    const currentPage = Math.max(0, Math.min(page, pageCount - 1));
+    const pageEntries = entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
     let body = `📐 區域體積：${info.length} × ${info.width} × ${info.height} (共 ${info.volume} 方塊)\n`;
-    body += `🧱 方塊總數：${formatItemAmount(total)}\n--------------------\n`;
-
-    for (const [type, num] of Object.entries(counts)) {
-        body += `${type.replace("minecraft:", "")}: ${formatItemAmount(num)}\n`;
-    }
+    body += `🧱 方塊總數：${formatItemAmount(total)} | 材料種類：${entries.length}\n`;
+    body += `🖼️ 每項按鈕使用對應原版圖示 | 第 ${currentPage + 1}/${pageCount} 頁`;
 
     const form = new ActionFormData();
     form.title("方塊統計結果");
     form.body(body);
-    form.button("確定");
-    form.button("📋 複製目前區域");
-    form.button("🥞 查看 Y 軸分層數據");
-    form.button("📢 發送總清單至聊天室");
-    form.button("🖼️ 查看選區方塊圖示／快速過濾");
+    const actions = [];
+    for (const [type, amount] of pageEntries) {
+        form.button(`${type.replace("minecraft:", "")} × ${formatItemAmount(amount)}`, getBlockIconPath(type));
+        actions.push({ type: "block", id: type });
+    }
 
-    safeShowForm(player, form, (res) => {
-        if (res.selection === 1) {
+    if (currentPage > 0) {
+        form.button("⬅ 上一頁");
+        actions.push({ type: "page", page: currentPage - 1 });
+    }
+    if (currentPage + 1 < pageCount) {
+        form.button("下一頁 ➡");
+        actions.push({ type: "page", page: currentPage + 1 });
+    }
+    form.button("確定");
+    actions.push({ type: "close" });
+    form.button("📋 複製目前區域");
+    actions.push({ type: "copy" });
+    form.button("🥞 查看 Y 軸分層數據");
+    actions.push({ type: "layers" });
+    form.button("📢 發送總清單至聊天室");
+    actions.push({ type: "chat" });
+    form.button("🖼️ 查看選區方塊圖示／快速過濾");
+    actions.push({ type: "iconPicker" });
+
+    safeShowForm(player, form, (response) => {
+        const action = actions[response.selection];
+        if (!action) return;
+        if (action.type === "block") {
+            openRegionBlockIconPicker(player, total, counts, layerCounts, info, action.id);
+        } else if (action.type === "page") {
+            showResult(player, total, counts, layerCounts, info, action.page);
+        } else if (action.type === "copy") {
             const sel = playerSelections.get(player.id);
             if (sel && sel.p1 && sel.p2) copyArea(player, sel.p1, sel.p2);
-        } else if (res.selection === 2) {
+        } else if (action.type === "layers") {
             showLayerResult(player, layerCounts, info);
-        } else if (res.selection === 3) {
-            world.sendMessage(`§e[${player.name} 的區域建材清單]\n` + body.replace(/§[0-9a-fk-r]/g, ""));
-        } else if (res.selection === 4) {
+        } else if (action.type === "chat") {
+            const list = entries
+                .map(([type, amount]) => `${type.replace("minecraft:", "")}: ${formatItemAmount(amount)}`)
+                .join("\n");
+            world.sendMessage(`§e[${player.name} 的區域建材清單]\n${list}`);
+        } else if (action.type === "iconPicker") {
             openRegionBlockIconPicker(player, total, counts, layerCounts, info);
         }
     });
@@ -2008,10 +2153,12 @@ function openRegionBlockIconPicker(player, total, counts, layerCounts, info, que
         const action = actions[response.selection - 1];
         if (!action) return;
         if (action.type === "block") {
-            if (!filterList.includes(action.id)) {
-                filterList.push(action.id);
-                player.sendMessage(`§a[設定] 已將 ${action.id} 加入過濾清單。`);
-            }
+            const existingIndex = filterList.indexOf(action.id);
+            if (existingIndex !== -1) filterList.splice(existingIndex, 1);
+            filterList.unshift(action.id);
+            player.sendMessage(existingIndex === -1
+                ? `§a[設定] 已將 ${action.id} 加入過濾清單並移到最上方。`
+                : `§e[設定] 已將 ${action.id} 移到最近使用清單最上方。`);
 
             const selection = playerSelections.get(player.id);
             if (!selection || !selection.p1 || !selection.p2) return;
@@ -2074,7 +2221,7 @@ function openFilterMenu(player) {
     form.title("設定過濾方塊");
     form.body(body);
     form.button("➕ 新增過濾方塊");
-    form.button("📚 從方塊清單直接選取");
+    form.button("📚 原版圖示物品籃選取");
     form.button("🧪 稽核所有可用方塊材質");
     form.button("➖ 移除過濾方塊");
     form.button("🔄 重置為預設清單");
@@ -2137,9 +2284,14 @@ function openBlockFilterPicker(player, query = "", page = 0) {
 
     const filterList = getPlayerFilterList(player.id);
     const normalizedQuery = query.trim().toLowerCase();
-    const matchingIds = normalizedQuery
-        ? blockIds.filter((id) => id.toLowerCase().includes(normalizedQuery))
-        : blockIds;
+    const filterPriority = new Map(filterList.map((id, index) => [id, index]));
+    const matchingIds = blockIds
+        .filter((id) => !normalizedQuery || id.toLowerCase().includes(normalizedQuery))
+        .sort((a, b) => {
+            const aPriority = filterPriority.has(a) ? filterPriority.get(a) : Number.POSITIVE_INFINITY;
+            const bPriority = filterPriority.has(b) ? filterPriority.get(b) : Number.POSITIVE_INFINITY;
+            return aPriority - bPriority || a.localeCompare(b);
+        });
     const pageSize = 18;
     const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
     const currentPage = Math.max(0, Math.min(page, pageCount - 1));
@@ -2190,13 +2342,13 @@ function openBlockFilterPicker(player, query = "", page = 0) {
         const action = actions[response.selection - 1];
         if (!action) return;
         if (action.type === "block") {
-            if (!filterList.includes(action.id)) {
-                filterList.push(action.id);
-                player.sendMessage(`§a[設定] 已將 ${action.id} 加入過濾清單！`);
-            } else {
-                player.sendMessage(`§e[設定] ${action.id} 已在過濾清單中。`);
-            }
-            openBlockFilterPicker(player, query, currentPage);
+            const existingIndex = filterList.indexOf(action.id);
+            if (existingIndex !== -1) filterList.splice(existingIndex, 1);
+            filterList.unshift(action.id);
+            player.sendMessage(existingIndex === -1
+                ? `§a[設定] 已將 ${action.id} 加入過濾清單並移到最上方！`
+                : `§e[設定] 已將 ${action.id} 移到最近使用清單最上方。`);
+            openBlockFilterPicker(player, query, 0);
         } else if (action.type === "page") {
             openBlockFilterPicker(player, query, action.page);
         } else {
@@ -2216,10 +2368,12 @@ function openAddFilterForm(player) {
         if (!input.includes(":")) input = "minecraft:" + input;
 
         const list = getPlayerFilterList(player.id);
-        if (!list.includes(input)) {
-            list.push(input);
-            player.sendMessage(`§a[設定] 已將 ${input} 加入過濾清單！`);
-        }
+        const existingIndex = list.indexOf(input);
+        if (existingIndex !== -1) list.splice(existingIndex, 1);
+        list.unshift(input);
+        player.sendMessage(existingIndex === -1
+            ? `§a[設定] 已將 ${input} 加入過濾清單並移到最上方！`
+            : `§e[設定] 已將 ${input} 移到最近使用清單最上方。`);
         openFilterMenu(player);
     });
 }
@@ -2265,7 +2419,7 @@ function showLayerResult(player, layerCounts, info) {
         const { counts, layerCounts: lc, info: inf } = getAreaBlockCounts(player, sel.p1, sel.p2);
         let total = 0;
         for (const num of Object.values(counts)) total += num;
-        showResult(player, total, counts, layerCounts, info);
+        showResult(player, total, counts, lc, inf);
     });
 }
 
