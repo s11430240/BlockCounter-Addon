@@ -13,7 +13,7 @@ import {
     ActionFormData 
 } from "@minecraft/server-ui";
 
-const BLOCKCOUNTER_VERSION = "1.1.5";
+const BLOCKCOUNTER_VERSION = "1.1.6";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -62,16 +62,16 @@ const DEFAULT_FILTER_LIST = [
 
 const BLOCK_TEXTURE_TABLE = [
     [1, ["minecraft:stone"]],
-    [2, ["minecraft:granite"]],
+    [2, ["minecraft:granite", "minecraft:granite_wall"]],
     [3, ["minecraft:polished_granite"]],
-    [4, ["minecraft:diorite"]],
+    [4, ["minecraft:diorite", "minecraft:diorite_wall"]],
     [5, ["minecraft:polished_diorite"]],
-    [6, ["minecraft:andesite"]],
+    [6, ["minecraft:andesite", "minecraft:andesite_wall"]],
     [7, ["minecraft:polished_andesite"]],
     [8, ["minecraft:dirt", "minecraft:coarse_dirt"]],
     [9, ["minecraft:grass_block"]],
-    [10, ["minecraft:cobblestone"]],
-    [11, ["minecraft:mossy_cobblestone"]],
+    [10, ["minecraft:cobblestone", "minecraft:cobblestone_wall"]],
+    [11, ["minecraft:mossy_cobblestone", "minecraft:mossy_cobblestone_wall"]],
     [12, ["minecraft:oak_planks"]],
     [13, ["minecraft:spruce_planks"]],
     [14, ["minecraft:birch_planks"]],
@@ -117,7 +117,7 @@ const BLOCK_TEXTURE_TABLE = [
     [54, ["minecraft:iron_block"]],
     [55, ["minecraft:diamond_block"]],
     [56, ["minecraft:emerald_block"]],
-    [57, ["minecraft:bricks"]],
+    [57, ["minecraft:bricks", "minecraft:brick_wall"]],
     [58, ["minecraft:bookshelf"]],
     [59, ["minecraft:obsidian"]],
     [60, ["minecraft:furnace"]],
@@ -129,7 +129,7 @@ const BLOCK_TEXTURE_TABLE = [
     [66, ["minecraft:netherrack"]],
     [67, ["minecraft:soul_sand"]],
     [68, ["minecraft:glowstone"]],
-    [69, ["minecraft:nether_bricks"]],
+    [69, ["minecraft:nether_bricks", "minecraft:nether_brick_wall"]],
     [70, ["minecraft:end_stone"]],
     [71, ["minecraft:quartz_block"]],
     [72, ["minecraft:sea_lantern"]],
@@ -140,8 +140,8 @@ const BLOCK_TEXTURE_TABLE = [
     [77, ["minecraft:pumpkin", "minecraft:carved_pumpkin"]],
     [78, ["minecraft:mycelium"]],
     [79, ["minecraft:podzol"]],
-    [80, ["minecraft:stone_bricks"]],
-    [81, ["minecraft:mossy_stone_bricks"]],
+    [80, ["minecraft:stone_bricks", "minecraft:stone_brick_wall"]],
+    [81, ["minecraft:mossy_stone_bricks", "minecraft:mossy_stone_brick_wall"]],
     [82, ["minecraft:cracked_stone_bricks"]],
     [83, ["minecraft:chiseled_stone_bricks"]],
     [84, ["minecraft:white_concrete"]],
@@ -242,7 +242,7 @@ const BLOCK_TEXTURE_TABLE = [
     [179, ["minecraft:warped_planks"]],
     [180, ["minecraft:pale_oak_planks"]],
     [181, ["minecraft:poplar_planks"]],
-    [182, ["minecraft:polished_blackstone"]],
+    [182, ["minecraft:polished_blackstone", "minecraft:polished_blackstone_wall"]],
     [183, ["minecraft:moss_block", "minecraft:moss_carpet"]],
     [184, ["minecraft:pale_moss_block", "minecraft:pale_moss_carpet"]],
     [185, ["minecraft:pale_moss_carpet_side_base"]],
@@ -318,7 +318,25 @@ const BLOCK_TEXTURE_TABLE = [
     [255, ["minecraft:jukebox", "minecraft:jukebox_side"]],
     [256, ["minecraft:jukebox_top"]],
     [257, ["minecraft:hopper", "minecraft:hopper_outside"]],
-    [258, ["minecraft:hopper_top"]]
+    [258, ["minecraft:hopper_top"]],
+    [259, ["minecraft:sandstone", "minecraft:sandstone_wall"]],
+    [260, ["minecraft:red_sandstone", "minecraft:red_sandstone_wall"]],
+    [261, ["minecraft:prismarine", "minecraft:prismarine_wall"]],
+    [262, ["minecraft:red_nether_brick", "minecraft:red_nether_brick_wall"]],
+    [263, ["minecraft:blackstone", "minecraft:blackstone_wall"]],
+    [264, ["minecraft:polished_blackstone_bricks", "minecraft:polished_blackstone_brick_wall"]],
+    [265, ["minecraft:cobbled_deepslate", "minecraft:cobbled_deepslate_wall"]],
+    [266, ["minecraft:polished_deepslate", "minecraft:polished_deepslate_wall"]],
+    [267, ["minecraft:deepslate_bricks", "minecraft:deepslate_brick_wall"]],
+    [268, ["minecraft:deepslate_tiles", "minecraft:deepslate_tile_wall"]],
+    [269, ["minecraft:tuff", "minecraft:tuff_wall"]],
+    [270, ["minecraft:polished_tuff", "minecraft:polished_tuff_wall"]],
+    [271, ["minecraft:tuff_bricks", "minecraft:tuff_brick_wall"]],
+    [272, ["minecraft:end_bricks", "minecraft:end_brick_wall", "minecraft:end_stone_brick_wall"]],
+    [273, ["minecraft:sandstone_top"]],
+    [274, ["minecraft:sandstone_bottom"]],
+    [275, ["minecraft:red_sandstone_top"]],
+    [276, ["minecraft:red_sandstone_bottom"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -446,7 +464,15 @@ function getTextureFacesForBlock(typeId, permutation) {
     const faces = { side: baseIndex, top: baseIndex, bottom: baseIndex, multiFace: false };
     const states = permutation ? permutation.getAllStates() : {};
 
-    if (typeId === "minecraft:cactus") {
+    if (typeId === "minecraft:sandstone") {
+        faces.top = 273;
+        faces.bottom = 274;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:red_sandstone") {
+        faces.top = 275;
+        faces.bottom = 276;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:cactus") {
         faces.top = 241;
         faces.bottom = 242;
         faces.multiFace = true;
@@ -1056,11 +1082,14 @@ function refreshHologramEntities(player, preview) {
     });
 
     if (unknownTextureTypes.size > 0) {
-        const unknownTypes = [...unknownTextureTypes];
-        const displayedTypes = unknownTypes.slice(0, 8).join(", ");
-        const remainingCount = unknownTypes.length - 8;
-        const remainingText = remainingCount > 0 ? `，另有 ${remainingCount} 種` : "";
-        player.sendMessage(`§c[材質診斷] 找不到以下方塊的材質：${displayedTypes}${remainingText}`);
+        const unknownTypes = [...unknownTextureTypes].sort();
+        const chunkSize = 4;
+        const chunkCount = Math.ceil(unknownTypes.length / chunkSize);
+        for (let offset = 0; offset < unknownTypes.length; offset += chunkSize) {
+            const chunkIndex = Math.floor(offset / chunkSize) + 1;
+            const types = unknownTypes.slice(offset, offset + chunkSize).join(", ");
+            player.sendMessage(`§c[材質診斷 ${chunkIndex}/${chunkCount}] 找不到材質索引 (${unknownTypes.length} 種)：${types}`);
+        }
     }
 }
 

@@ -265,7 +265,25 @@
         "tex_255": "textures/blocks/jukebox_side",
         "tex_256": "textures/blocks/jukebox_top",
         "tex_257": "textures/blocks/hopper_outside",
-        "tex_258": "textures/blocks/hopper_top"
+        "tex_258": "textures/blocks/hopper_top",
+        "tex_259": "textures/blocks/sandstone_normal",
+        "tex_260": "textures/blocks/red_sandstone_normal",
+        "tex_261": "textures/blocks/prismarine_rough",
+        "tex_262": "textures/blocks/red_nether_brick",
+        "tex_263": "textures/blocks/blackstone",
+        "tex_264": "textures/blocks/polished_blackstone_bricks",
+        "tex_265": "textures/blocks/deepslate/cobbled_deepslate",
+        "tex_266": "textures/blocks/deepslate/polished_deepslate",
+        "tex_267": "textures/blocks/deepslate/deepslate_bricks",
+        "tex_268": "textures/blocks/deepslate/deepslate_tiles",
+        "tex_269": "textures/blocks/tuff",
+        "tex_270": "textures/blocks/polished_tuff",
+        "tex_271": "textures/blocks/tuff_bricks",
+        "tex_272": "textures/blocks/end_bricks",
+        "tex_273": "textures/blocks/sandstone_top",
+        "tex_274": "textures/blocks/sandstone_bottom",
+        "tex_275": "textures/blocks/red_sandstone_top",
+        "tex_276": "textures/blocks/red_sandstone_bottom"
       },
       "geometry": {
         "default": "geometry.hologram_cube"

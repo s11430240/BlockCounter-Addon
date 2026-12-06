@@ -15,18 +15,22 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 - 背包與選定界伏盒／箱子／木桶等容器的缺料比對
 - 區域清空、填滿與指定方塊替換
 
-目前版本：`1.0.4`。
+目前版本：`1.1.6`。
 
 ## 2. 技術與環境
 
 - 平台：Minecraft Bedrock Edition
-- 行為包最小引擎版本：`1.20.80`
-- 主要依賴：`@minecraft/server 1.10.0`
+- 行為包最小引擎版本：`1.21.70`
+- 主要依賴：`@minecraft/server 1.17.0`
 - UI 依賴：`@minecraft/server-ui 1.2.0`
 - 主邏輯語言：JavaScript
 - 建置工具：npm 與 `bestzip`
 - 建置指令：`npm run build`
 - 建置產物：`BlockCounter.mcaddon`
+
+### 建置後提交與推送規則
+
+每次完成程式或資源包修改，且 `npm run build` 成功產生最新 `BlockCounter.mcaddon` 後，除非使用者明確指示「先不推送」，否則必須自動執行 `git add`、`git commit` 與 `git push`，將變更推送到目前所在分支。推送完成後回報最新 commit 編號及推送狀態；若建置、提交或推送失敗，明確回報失敗原因與目前狀態，不可宣稱已推送。
 
 建置時將 `BlockCounter_BP/` 與 `BlockCounter_RP/` 包成 `.mcaddon`。根目錄不應把來源檔案名稱或 manifests 的 UUID 隨意改動。
 
@@ -60,11 +64,11 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 物品右鍵透過 `world.afterEvents.itemUse` 或 `world.afterEvents.playerInteractWithBlock` 呼叫共同的 `handleToolInteraction()`。
 
-全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom` 與 `custom:multi_face`。材質索引範圍目前是 `0~258`。索引必須與：
+全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom` 與 `custom:multi_face`。材質索引範圍目前是 `0~276`。索引必須與：
 
 1. `BLOCK_TEXTURE_TABLE` 的 index
-2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_258`
-3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_258`
+2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_276`
+3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_276`
 
 三者保持一致，否則投影材質可能顯示錯誤。
 
@@ -153,7 +157,9 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 2. `resolveNonFullBlockAlias()` 後綴自動推算
 3. 找不到時使用 index `0` 的未知材質診斷貼圖，並在遊戲聊天欄列出無對應的方塊 ID
 
-目前全息幾何每個方塊只使用一張貼圖並套用到六個面，因此工作台、箱子等方塊優先採用頂面貼圖改善俯視預覽；側面與方向面仍屬近似呈現。
+材質診斷會依字母順序分批列出全部未知方塊 ID，每則最多 4 種，避免聊天訊息截斷。新增方塊材質時也要確認其牆壁變體是否需要明確加到 `BLOCK_TEXTURE_TABLE`。
+
+一般方塊使用單一貼圖；支援多面材質的方塊會透過 `tex_index`、`tex_side`、`tex_top`、`tex_bottom` 與 `multi_face` 選擇各面貼圖。工作台、箱子、砂岩等方塊的側面方向仍屬近似呈現。
 
 修改備援規則時優先更新 `BLOCK_FALLBACK_MAP`；只有規則通用時再修改樹種、特例或後綴推算邏輯。
 新增材質時須同步更新 `BLOCK_TEXTURE_TABLE`、RP entity texture 別名、render controller 四組 texture array 與 BP property range。索引 `0` 是未知材質診斷貼圖；不要將其當作一般方塊材質。
@@ -265,7 +271,7 @@ index `0` 的 `hologram_unknown.png` 是未知材質診斷貼圖；找不到有�
 1. 需要改的是資料定義、Script API 邏輯、資源材質，還是 UI。
 2. 是否涉及玩家狀態，並確認需要存於哪個 `Map`。
 3. 是否涉及方塊旋轉，並確認座標與 permutation 都同步。
-4. 是否涉及新增材質，並確認 0~258 索引及四組 render-controller arrays 完整同步。
+4. 是否涉及新增材質，並確認 0~276 索引及四組 render-controller arrays 完整同步。
 5. 是否涉及世界直接修改，並確認 Undo 快照在操作前完成。
 
 修改後至少執行：
