@@ -60,11 +60,11 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 物品右鍵透過 `world.afterEvents.itemUse` 或 `world.afterEvents.playerInteractWithBlock` 呼叫共同的 `handleToolInteraction()`。
 
-全息實體會使用 entity property `custom:tex_index`，其範圍目前是 `0~148`。屬性索引順序必須與：
+全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom` 與 `custom:multi_face`。材質索引範圍目前是 `0~258`。索引必須與：
 
 1. `BLOCK_TEXTURE_TABLE` 的 index
-2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_148`
-3. render controller 的 `Array.texture` 順序
+2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_258`
+3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_258`
 
 三者保持一致，否則投影材質可能顯示錯誤。
 
@@ -151,12 +151,12 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 1. `BLOCK_FALLBACK_MAP` 明確對應
 2. `resolveNonFullBlockAlias()` 後綴自動推算
-3. 找不到時使用 index `1` 的石頭材質，避免未知方塊顯示紫黑棋盤格；index `0` 保留作診斷貼圖
+3. 找不到時使用 index `0` 的未知材質診斷貼圖，並在遊戲聊天欄列出無對應的方塊 ID
 
 目前全息幾何每個方塊只使用一張貼圖並套用到六個面，因此工作台、箱子等方塊優先採用頂面貼圖改善俯視預覽；側面與方向面仍屬近似呈現。
 
 修改備援規則時優先更新 `BLOCK_FALLBACK_MAP`；只有規則通用時再修改樹種、特例或後綴推算邏輯。
-新增材質時須同步更新 `BLOCK_TEXTURE_TABLE`、RP entity texture 別名、render controller texture array 與 BP property range；未知材質採 index `1` 備援。
+新增材質時須同步更新 `BLOCK_TEXTURE_TABLE`、RP entity texture 別名、render controller 四組 texture array 與 BP property range。索引 `0` 是未知材質診斷貼圖；不要將其當作一般方塊材質。
 
 ### 貼上與 Undo
 
@@ -231,7 +231,7 @@ Script API 執行中使用 `system.run()` 避免直接在事件回呼內開表�
 - `hologram_block.render_controllers.json` 的 texture array
 - 實體 property range 不可低於最大 texture index
 
-index `0` 的 `hologram_unknown.png` 保留作診斷材質；未知方塊實際使用 index `1` 的石頭貼圖備援。
+index `0` 的 `hologram_unknown.png` 是未知材質診斷貼圖；找不到有效材質對應時會使用此索引，並顯示聊天診斷。
 
 ## 9. 已知設計限制
 
@@ -265,7 +265,7 @@ index `0` 的 `hologram_unknown.png` 保留作診斷材質；未知方塊實際�
 1. 需要改的是資料定義、Script API 邏輯、資源材質，還是 UI。
 2. 是否涉及玩家狀態，並確認需要存於哪個 `Map`。
 3. 是否涉及方塊旋轉，並確認座標與 permutation 都同步。
-4. 是否涉及新增材質，並確認 0~148 索引完整同步。
+4. 是否涉及新增材質，並確認 0~258 索引及四組 render-controller arrays 完整同步。
 5. 是否涉及世界直接修改，並確認 Undo 快照在操作前完成。
 
 修改後至少執行：

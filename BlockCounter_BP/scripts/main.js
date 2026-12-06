@@ -2,6 +2,7 @@ import {
     world, 
     system, 
     ItemStack, 
+    BlockTypes,
     BlockComponentTypes, 
     BlockPermutation,
     Direction,
@@ -12,7 +13,19 @@ import {
     ActionFormData 
 } from "@minecraft/server-ui";
 
-world.sendMessage("§e[系統提示] BlockCounter v1.0.4 已成功載入！(若你沒看到這行版本號更新，代表遊戲還在用舊快取，請完全關閉遊戲重開)");
+const BLOCKCOUNTER_VERSION = "1.1.5";
+const versionNotifiedPlayers = new Set();
+
+function notifyPlayerOfVersion(player) {
+    if (!player || versionNotifiedPlayers.has(player.id)) return;
+    try {
+        if (!player.isValid()) return;
+        player.sendMessage(`§e[系統提示] BlockCounter v${BLOCKCOUNTER_VERSION} 已載入`);
+        versionNotifiedPlayers.add(player.id);
+    } catch (error) {
+        console.warn(`[BlockCounter] 無法顯示版本資訊: ${error}`);
+    }
+}
 
 // ==========================================
 // 1. 全域變數與數據儲存
@@ -23,6 +36,7 @@ const playerIntervals = new Map();
 const playerFilterLists = new Map();
 const playerClipboards = new Map();
 const playerPreviews = new Map();
+const playerPendingRotations = new Map();
 const activeHologramEntities = new Map();
 
 // 儲存每個玩家上一次操作前區域的方塊數據 (Undo 機制)
@@ -43,7 +57,7 @@ const DEFAULT_FILTER_LIST = [
 // ==========================================
 // 1-1. 方塊材質對照表 (index 必須與 RP 的
 //      render_controllers / entity 貼圖陣列順序完全一致，
-//      index 0 為診斷貼圖，未知材質以 index 1 石頭貼圖備援)
+//      index 0 為找不到對應材質時的預留未知貼圖)
 // ==========================================
 
 const BLOCK_TEXTURE_TABLE = [
@@ -179,26 +193,136 @@ const BLOCK_TEXTURE_TABLE = [
     [130, ["minecraft:red_terracotta"]],
     [131, ["minecraft:black_terracotta"]],
     [132, ["minecraft:terracotta"]],
-    [133, ["minecraft:cactus"]],
-    [134, ["minecraft:chest", "minecraft:trapped_chest"]],
-    [135, ["minecraft:ender_chest"]],
-    [136, ["minecraft:barrel"]],
-    [137, ["minecraft:composter"]],
-    [138, ["minecraft:dispenser"]],
-    [139, ["minecraft:dropper"]],
-    [140, ["minecraft:observer"]],
-    [141, ["minecraft:tnt"]],
-    [142, ["minecraft:jukebox"]],
-    [143, ["minecraft:hopper"]],
-    [144, ["minecraft:mangrove_planks"]],
-    [145, ["minecraft:bamboo_planks"]],
-    [146, ["minecraft:cherry_planks"]],
-    [147, ["minecraft:crimson_planks"]],
-    [148, ["minecraft:warped_planks"]]
+    [133, ["minecraft:tnt", "minecraft:tnt_side"]],
+    [134, ["minecraft:enchanting_table", "minecraft:enchanting_table_side"]],
+    [135, ["minecraft:torch", "minecraft:wall_torch", "minecraft:torch_on"]],
+    [136, ["minecraft:door_wood_lower"]],
+    [137, ["minecraft:door_spruce_lower"]],
+    [138, ["minecraft:door_birch_lower"]],
+    [139, ["minecraft:door_jungle_lower"]],
+    [140, ["minecraft:door_acacia_lower"]],
+    [141, ["minecraft:door_dark_oak_lower"]],
+    [142, ["minecraft:door_iron_lower"]],
+    [143, ["minecraft:tnt_top"]],
+    [144, ["minecraft:tnt_bottom"]],
+    [145, ["minecraft:enchanting_table_top"]],
+    [146, ["minecraft:enchanting_table_bottom"]],
+    [147, ["minecraft:door_wood_upper"]],
+    [148, ["minecraft:door_spruce_upper"]],
+    [149, ["minecraft:door_birch_upper"]],
+    [150, ["minecraft:door_jungle_upper"]],
+    [151, ["minecraft:door_acacia_upper"]],
+    [152, ["minecraft:door_dark_oak_upper"]],
+    [153, ["minecraft:door_iron_upper"]],
+    [154, ["minecraft:trapdoor", "minecraft:oak_trapdoor"]],
+    [155, ["minecraft:acacia_trapdoor"]],
+    [156, ["minecraft:birch_trapdoor"]],
+    [157, ["minecraft:dark_oak_trapdoor"]],
+    [158, ["minecraft:jungle_trapdoor"]],
+    [159, ["minecraft:spruce_trapdoor"]],
+    [160, ["minecraft:iron_trapdoor"]],
+    [161, ["minecraft:crimson_trapdoor"]],
+    [162, ["minecraft:warped_trapdoor"]],
+    [163, ["minecraft:mangrove_trapdoor"]],
+    [164, ["minecraft:bamboo_trapdoor"]],
+    [165, ["minecraft:cherry_trapdoor"]],
+    [166, ["minecraft:copper_trapdoor", "minecraft:waxed_copper_trapdoor"]],
+    [167, ["minecraft:exposed_copper_trapdoor", "minecraft:waxed_exposed_copper_trapdoor"]],
+    [168, ["minecraft:weathered_copper_trapdoor", "minecraft:waxed_weathered_copper_trapdoor"]],
+    [169, ["minecraft:oxidized_copper_trapdoor", "minecraft:waxed_oxidized_copper_trapdoor"]],
+    [170, ["minecraft:pale_oak_trapdoor"]],
+    [171, ["minecraft:poplar_trapdoor"]],
+    [172, ["minecraft:soul_torch", "minecraft:soul_wall_torch"]],
+    [173, ["minecraft:copper_torch"]],
+    [174, ["minecraft:redstone_torch"]],
+    [175, ["minecraft:bamboo_planks"]],
+    [176, ["minecraft:mangrove_planks"]],
+    [177, ["minecraft:cherry_planks"]],
+    [178, ["minecraft:crimson_planks"]],
+    [179, ["minecraft:warped_planks"]],
+    [180, ["minecraft:pale_oak_planks"]],
+    [181, ["minecraft:poplar_planks"]],
+    [182, ["minecraft:polished_blackstone"]],
+    [183, ["minecraft:moss_block", "minecraft:moss_carpet"]],
+    [184, ["minecraft:pale_moss_block", "minecraft:pale_moss_carpet"]],
+    [185, ["minecraft:pale_moss_carpet_side_base"]],
+    [186, ["minecraft:bamboo_door_bottom"]],
+    [187, ["minecraft:bamboo_door_top"]],
+    [188, ["minecraft:cherry_door_bottom"]],
+    [189, ["minecraft:cherry_door_top"]],
+    [190, ["minecraft:mangrove_door_bottom"]],
+    [191, ["minecraft:mangrove_door_top"]],
+    [192, ["minecraft:pale_oak_door_bottom"]],
+    [193, ["minecraft:pale_oak_door_top"]],
+    [194, ["minecraft:poplar_door_bottom"]],
+    [195, ["minecraft:poplar_door_top"]],
+    [196, ["minecraft:crimson_door_lower"]],
+    [197, ["minecraft:crimson_door_top"]],
+    [198, ["minecraft:warped_door_lower"]],
+    [199, ["minecraft:warped_door_top"]],
+    [200, ["minecraft:redstone_torch_off", "minecraft:unlit_redstone_torch"]],
+    [201, ["minecraft:copper_door_bottom"]],
+    [202, ["minecraft:copper_door_top"]],
+    [203, ["minecraft:exposed_copper_door_bottom"]],
+    [204, ["minecraft:exposed_copper_door_top"]],
+    [205, ["minecraft:weathered_copper_door_bottom"]],
+    [206, ["minecraft:weathered_copper_door_top"]],
+    [207, ["minecraft:oxidized_copper_door_bottom"]],
+    [208, ["minecraft:oxidized_copper_door_top"]],
+    [209, ["minecraft:bed_white"]],
+    [210, ["minecraft:bed_orange"]],
+    [211, ["minecraft:bed_magenta"]],
+    [212, ["minecraft:bed_light_blue"]],
+    [213, ["minecraft:bed_yellow"]],
+    [214, ["minecraft:bed_lime"]],
+    [215, ["minecraft:bed_pink"]],
+    [216, ["minecraft:bed_gray"]],
+    [217, ["minecraft:bed_silver"]],
+    [218, ["minecraft:bed_cyan"]],
+    [219, ["minecraft:bed_purple"]],
+    [220, ["minecraft:bed_blue"]],
+    [221, ["minecraft:bed_brown"]],
+    [222, ["minecraft:bed_green"]],
+    [223, ["minecraft:bed_red"]],
+    [224, ["minecraft:bed_black"]],
+    [225, ["minecraft:grass_top"]],
+    [226, ["minecraft:oak_log_top"]],
+    [227, ["minecraft:spruce_log_top"]],
+    [228, ["minecraft:birch_log_top"]],
+    [229, ["minecraft:jungle_log_top"]],
+    [230, ["minecraft:acacia_log_top"]],
+    [231, ["minecraft:dark_oak_log_top"]],
+    [232, ["minecraft:furnace_top"]],
+    [233, ["minecraft:crafting_table_top"]],
+    [234, ["minecraft:hay_block_top"]],
+    [235, ["minecraft:melon_top"]],
+    [236, ["minecraft:pumpkin_top"]],
+    [237, ["minecraft:mycelium_top"]],
+    [238, ["minecraft:dirt_podzol_top"]],
+    [239, ["minecraft:quartz_block_top"]],
+    [240, ["minecraft:cactus", "minecraft:cactus_side"]],
+    [241, ["minecraft:cactus_top"]],
+    [242, ["minecraft:cactus_bottom"]],
+    [243, ["minecraft:chest", "minecraft:trapped_chest", "minecraft:chest_side"]],
+    [244, ["minecraft:chest_top"]],
+    [245, ["minecraft:ender_chest", "minecraft:ender_chest_side"]],
+    [246, ["minecraft:ender_chest_top"]],
+    [247, ["minecraft:barrel", "minecraft:barrel_side"]],
+    [248, ["minecraft:barrel_top"]],
+    [249, ["minecraft:composter", "minecraft:composter_side"]],
+    [250, ["minecraft:composter_top"]],
+    [251, ["minecraft:dispenser", "minecraft:dispenser_front_horizontal"]],
+    [252, ["minecraft:dropper", "minecraft:dropper_front_horizontal"]],
+    [253, ["minecraft:observer", "minecraft:observer_side"]],
+    [254, ["minecraft:observer_top"]],
+    [255, ["minecraft:jukebox", "minecraft:jukebox_side"]],
+    [256, ["minecraft:jukebox_top"]],
+    [257, ["minecraft:hopper", "minecraft:hopper_outside"]],
+    [258, ["minecraft:hopper_top"]]
 ];
 
-// index 0 保留棋盤格供診斷；未知方塊改用石頭，避免投影出現紫黑棋盤格。
-const FALLBACK_TEXTURE_INDEX = 1;
+// 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
+const UNKNOWN_TEXTURE_INDEX = 0;
 
 const BLOCK_TEXTURE_INDEX_MAP = new Map();
 for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
@@ -208,16 +332,238 @@ for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
 }
 
 /**
- * 依方塊 typeId 找出對應的材質索引；找不到時以石頭貼圖備援。
+ * 依方塊 typeId 找出對應的材質索引；找不到時回傳診斷貼圖索引。
  */
-function getTextureIndexForBlock(typeId) {
-    if (!typeId) return FALLBACK_TEXTURE_INDEX;
+const LEGACY_WOOD_TYPES = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak"];
+const CARPET_COLOR_NAMES = [
+    "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+    "silver", "cyan", "purple", "blue", "brown", "green", "red", "black"
+];
+
+const DOOR_TEXTURE_PAIRS = {
+    "minecraft:wooden_door": [136, 147],
+    "minecraft:oak_door": [136, 147],
+    "minecraft:spruce_door": [137, 148],
+    "minecraft:birch_door": [138, 149],
+    "minecraft:jungle_door": [139, 150],
+    "minecraft:acacia_door": [140, 151],
+    "minecraft:dark_oak_door": [141, 152],
+    "minecraft:iron_door": [142, 153],
+    "minecraft:bamboo_door": [186, 187],
+    "minecraft:cherry_door": [188, 189],
+    "minecraft:mangrove_door": [190, 191],
+    "minecraft:pale_oak_door": [192, 193],
+    "minecraft:poplar_door": [194, 195],
+    "minecraft:crimson_door": [196, 197],
+    "minecraft:warped_door": [198, 199],
+    "minecraft:copper_door": [201, 202],
+    "minecraft:waxed_copper_door": [201, 202],
+    "minecraft:exposed_copper_door": [203, 204],
+    "minecraft:waxed_exposed_copper_door": [203, 204],
+    "minecraft:weathered_copper_door": [205, 206],
+    "minecraft:waxed_weathered_copper_door": [205, 206],
+    "minecraft:oxidized_copper_door": [207, 208],
+    "minecraft:waxed_oxidized_copper_door": [207, 208]
+};
+
+function getLegacyWoodType(permutation) {
+    if (!permutation) return null;
+
+    const states = permutation.getAllStates();
+    const woodType = states.wood_type ?? states["minecraft:wood_type"];
+    if (typeof woodType === "number") {
+        return LEGACY_WOOD_TYPES[woodType] ?? null;
+    }
+    if (typeof woodType !== "string") return null;
+
+    const normalized = woodType.toLowerCase();
+    if (normalized === "big_oak") return "dark_oak";
+    return LEGACY_WOOD_TYPES.includes(normalized) ? normalized : null;
+}
+
+function getColorNameFromPermutation(permutation) {
+    if (!permutation) return null;
+
+    const states = permutation.getAllStates();
+    const color = states.color ?? states["minecraft:color"];
+    if (typeof color === "number") return CARPET_COLOR_NAMES[color] ?? null;
+    if (typeof color !== "string") return null;
+
+    const normalized = color.toLowerCase();
+    if (normalized === "light_gray") return "silver";
+    return CARPET_COLOR_NAMES.includes(normalized) ? normalized : null;
+}
+
+function getTextureIndexForBlock(typeId, permutation) {
+    if (!typeId) return UNKNOWN_TEXTURE_INDEX;
+
+    if (permutation) {
+        const states = permutation.getAllStates();
+        const woodType = getLegacyWoodType(permutation);
+
+        if (typeId === "minecraft:planks" && woodType) {
+            const plankId = `minecraft:${woodType}_planks`;
+            if (BLOCK_TEXTURE_INDEX_MAP.has(plankId)) return BLOCK_TEXTURE_INDEX_MAP.get(plankId);
+        }
+
+        if (typeId === "minecraft:wooden_door" && woodType) {
+            const doorId = woodType === "oak"
+                ? "minecraft:door_wood_lower"
+                : `minecraft:door_${woodType}_lower`;
+            if (BLOCK_TEXTURE_INDEX_MAP.has(doorId)) return BLOCK_TEXTURE_INDEX_MAP.get(doorId);
+        }
+
+        if (typeId === "minecraft:wooden_button" && woodType) {
+            const plankId = `minecraft:${woodType}_planks`;
+            if (BLOCK_TEXTURE_INDEX_MAP.has(plankId)) return BLOCK_TEXTURE_INDEX_MAP.get(plankId);
+        }
+
+        if (typeId === "minecraft:bed") {
+            const colorName = getColorNameFromPermutation(permutation);
+            const colorIndex = CARPET_COLOR_NAMES.indexOf(colorName);
+            if (colorIndex >= 0) return 209 + colorIndex;
+        }
+
+        if (typeId === "minecraft:carpet") {
+            const colorName = getColorNameFromPermutation(permutation);
+            const woolColor = colorName === "silver" ? "light_gray" : colorName;
+            if (woolColor && BLOCK_TEXTURE_INDEX_MAP.has(`minecraft:${woolColor}_wool`)) {
+                return BLOCK_TEXTURE_INDEX_MAP.get(`minecraft:${woolColor}_wool`);
+            }
+        }
+    }
+
     if (BLOCK_TEXTURE_INDEX_MAP.has(typeId)) return BLOCK_TEXTURE_INDEX_MAP.get(typeId);
 
     const aliasId = resolveNonFullBlockAlias(typeId);
     if (aliasId && BLOCK_TEXTURE_INDEX_MAP.has(aliasId)) return BLOCK_TEXTURE_INDEX_MAP.get(aliasId);
 
-    return FALLBACK_TEXTURE_INDEX;
+    return UNKNOWN_TEXTURE_INDEX;
+}
+
+function getTextureFacesForBlock(typeId, permutation) {
+    const baseIndex = getTextureIndexForBlock(typeId, permutation);
+    const faces = { side: baseIndex, top: baseIndex, bottom: baseIndex, multiFace: false };
+    const states = permutation ? permutation.getAllStates() : {};
+
+    if (typeId === "minecraft:cactus") {
+        faces.top = 241;
+        faces.bottom = 242;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:chest" || typeId === "minecraft:trapped_chest") {
+        faces.top = 244;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:ender_chest") {
+        faces.top = 246;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:barrel") {
+        faces.top = 248;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:composter") {
+        faces.top = 250;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:observer") {
+        faces.top = 254;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:jukebox") {
+        faces.top = 256;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:hopper") {
+        faces.top = 258;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:tnt") {
+        faces.top = 143;
+        faces.bottom = 144;
+        faces.side = 133;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:enchanting_table") {
+        faces.top = 145;
+        faces.bottom = 146;
+        faces.side = 134;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:bookshelf") {
+        faces.top = 12;
+        faces.bottom = 12;
+        faces.side = 58;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:bed") {
+        faces.top = baseIndex;
+        faces.bottom = 12;
+        faces.side = baseIndex;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:pale_moss_carpet") {
+        faces.top = 184;
+        faces.bottom = 184;
+        faces.side = 185;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:grass_block") {
+        faces.top = 225;
+        faces.bottom = 8;
+        faces.multiFace = true;
+    } else if (typeId.endsWith("_log")) {
+        const logTopIndex = {
+            "minecraft:oak_log": 226,
+            "minecraft:spruce_log": 227,
+            "minecraft:birch_log": 228,
+            "minecraft:jungle_log": 229,
+            "minecraft:acacia_log": 230,
+            "minecraft:dark_oak_log": 231
+        }[typeId];
+        if (logTopIndex !== undefined) {
+            faces.top = logTopIndex;
+            faces.bottom = logTopIndex;
+            faces.multiFace = true;
+        }
+    } else if (typeId === "minecraft:furnace") {
+        faces.top = 232;
+        faces.bottom = 232;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:crafting_table") {
+        faces.top = 233;
+        faces.bottom = 12;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:hay_block") {
+        faces.top = 234;
+        faces.bottom = 234;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:melon_block") {
+        faces.top = 235;
+        faces.bottom = 235;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:pumpkin" || typeId === "minecraft:carved_pumpkin") {
+        faces.top = 236;
+        faces.bottom = 236;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:mycelium") {
+        faces.top = 237;
+        faces.bottom = 8;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:podzol") {
+        faces.top = 238;
+        faces.bottom = 8;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:quartz_block") {
+        faces.top = 239;
+        faces.bottom = 239;
+        faces.multiFace = true;
+    } else if (DOOR_TEXTURE_PAIRS[typeId] || typeId === "minecraft:wooden_door") {
+        let pair = DOOR_TEXTURE_PAIRS[typeId];
+        const woodType = getLegacyWoodType(permutation);
+        if (!pair && woodType) {
+            const doorId = woodType === "oak" ? "minecraft:oak_door" : `minecraft:${woodType}_door`;
+            pair = DOOR_TEXTURE_PAIRS[doorId];
+        }
+        if (pair) {
+            const upperBit = states.upper_block_bit ?? states["minecraft:upper_block_bit"];
+            const textureIndex = upperBit === true || upperBit === 1 ? pair[1] : pair[0];
+            faces.top = textureIndex;
+            faces.bottom = textureIndex;
+            faces.side = textureIndex;
+            faces.multiFace = true;
+        }
+    }
+
+    return faces;
 }
 
 // ==========================================
@@ -228,7 +574,7 @@ function getTextureIndexForBlock(typeId) {
 // ==========================================
 const BLOCK_FALLBACK_MAP = {
     // --- 木頭家具類 (不是靠後綴推算得出的特殊方塊) ---
-    "minecraft:bed": "minecraft:oak_planks",
+    "minecraft:bed": "minecraft:white_wool",
     "minecraft:flower_pot": "minecraft:oak_planks",
     "minecraft:cauldron": "minecraft:iron_block",
     "minecraft:lectern": "minecraft:oak_planks",
@@ -250,7 +596,7 @@ const BLOCK_FALLBACK_MAP = {
     "minecraft:spruce_stairs": "minecraft:spruce_planks",
     "minecraft:spruce_slab": "minecraft:spruce_planks",
     "minecraft:spruce_double_slab": "minecraft:spruce_planks",
-    "minecraft:spruce_door": "minecraft:spruce_planks",
+    "minecraft:spruce_door": "minecraft:door_spruce_lower",
     "minecraft:spruce_trapdoor": "minecraft:spruce_planks",
     "minecraft:spruce_fence": "minecraft:spruce_planks",
     "minecraft:spruce_fence_gate": "minecraft:spruce_planks",
@@ -258,8 +604,13 @@ const BLOCK_FALLBACK_MAP = {
     "minecraft:spruce_pressure_plate": "minecraft:spruce_planks",
     "minecraft:wooden_button": "minecraft:oak_planks",
     "minecraft:wooden_pressure_plate": "minecraft:oak_planks",
-    "minecraft:wooden_door": "minecraft:oak_planks",
-    "minecraft:iron_door": "minecraft:iron_block",
+    "minecraft:wooden_door": "minecraft:door_wood_lower",
+    "minecraft:oak_door": "minecraft:door_wood_lower",
+    "minecraft:birch_door": "minecraft:door_birch_lower",
+    "minecraft:jungle_door": "minecraft:door_jungle_lower",
+    "minecraft:acacia_door": "minecraft:door_acacia_lower",
+    "minecraft:dark_oak_door": "minecraft:door_dark_oak_lower",
+    "minecraft:iron_door": "minecraft:door_iron_lower",
     "minecraft:iron_trapdoor": "minecraft:iron_block",
     "minecraft:stone_button": "minecraft:stone",
     "minecraft:stone_pressure_plate": "minecraft:stone",
@@ -288,7 +639,7 @@ const BLOCK_FALLBACK_MAP = {
 // 1-3. 非完整方塊 (半磚/樓梯/按鈕/門/檔板/柵欄/牆/壓力板) 材質備援
 //      全息實體只有「同材質的完整方塊」貼圖，所以遇到這類方塊時，
 //      改用它「同材質的完整方塊」代替顯示，避免出現黑紫網格 (Missing Texture)。
-//      優先順序：BLOCK_FALLBACK_MAP (明確指定) > 後綴自動推算 > 石頭材質備援
+//      優先順序：BLOCK_FALLBACK_MAP (明確指定) > 後綴自動推算 > 未知材質診斷貼圖
 // ==========================================
 
 // 木頭類方塊，去掉結構後綴會得到樹種名稱，直接補上 "_planks"
@@ -634,6 +985,9 @@ function refreshHologramEntities(player, preview) {
     const { origin, size, blocks, rotation, layerFilter } = preview;
     const dim = player.dimension;
     const createdEntities = [];
+    const pendingTextureProperties = [];
+    const unknownTextureTypes = new Set();
+    const texturePropertyErrors = [];
 
     for (const b of blocks) {
         if (layerFilter !== -1 && b.relY !== layerFilter) continue;
@@ -643,9 +997,6 @@ function refreshHologramEntities(player, preview) {
         const worldX = origin.x + rotated.rx;
         const worldY = origin.y + b.relY;
         const worldZ = origin.z + rotated.rz;
-
-        const currentBlock = dim.getBlock({ x: worldX, y: worldY, z: worldZ });
-        if (currentBlock && currentBlock.typeId === b.typeId) continue;
 
         try {
             // 生成基底全息實體
@@ -660,10 +1011,12 @@ function refreshHologramEntities(player, preview) {
             // 依實際方塊 typeId 設定材質索引 entity property，
             // render controller 會依此索引切換成對應的貼圖陣列成員，
             // 使全息投影的材質與被複製/選取的方塊材質一致。
-            const texIndex = getTextureIndexForBlock(b.typeId);
-            try {
-                holo.setProperty("custom:tex_index", texIndex);
-            } catch (e) {}
+            const textureIndex = getTextureIndexForBlock(b.typeId, b.permutation);
+            const faces = getTextureFacesForBlock(b.typeId, b.permutation);
+            if (textureIndex === UNKNOWN_TEXTURE_INDEX) {
+                unknownTextureTypes.add(b.typeId);
+            }
+            pendingTextureProperties.push({ entity: holo, typeId: b.typeId, textureIndex, faces });
 
             // 記錄這個全息實體對應投影裡的哪一個相對座標，
             // 讓玩家右鍵點擊這個實體時，能反查出該放哪個真實方塊 (Easy-Place)。
@@ -674,14 +1027,46 @@ function refreshHologramEntities(player, preview) {
                 holo.setDynamicProperty("bc:ownerId", player.id);
             } catch (e) {}
 
-        } catch (e) {}
+        } catch (error) {
+            console.warn(`[BlockCounter] 建立 ${b.typeId} 投影實體失敗: ${error}`);
+        }
     }
 
     activeHologramEntities.set(pId, createdEntities);
+    system.run(() => {
+        for (const entry of pendingTextureProperties) {
+            try {
+                if (!entry.entity.isValid()) continue;
+                entry.entity.setProperty("custom:tex_index", entry.textureIndex);
+                entry.entity.setProperty("custom:tex_side", entry.faces.side);
+                entry.entity.setProperty("custom:tex_top", entry.faces.top);
+                entry.entity.setProperty("custom:tex_bottom", entry.faces.bottom);
+                entry.entity.setProperty("custom:multi_face", entry.faces.multiFace ? 1 : 0);
+            } catch (error) {
+                texturePropertyErrors.push(`${entry.typeId}: ${error}`);
+            }
+        }
+
+        if (texturePropertyErrors.length > 0) {
+            console.warn(`[BlockCounter] ${texturePropertyErrors.join(" | ")}`);
+            if (player.isValid()) {
+                player.sendMessage(`§c[材質診斷] ${texturePropertyErrors.length} 個投影無法設定材質屬性，請查看遊戲內容記錄。`);
+            }
+        }
+    });
+
+    if (unknownTextureTypes.size > 0) {
+        const unknownTypes = [...unknownTextureTypes];
+        const displayedTypes = unknownTypes.slice(0, 8).join(", ");
+        const remainingCount = unknownTypes.length - 8;
+        const remainingText = remainingCount > 0 ? `，另有 ${remainingCount} 種` : "";
+        player.sendMessage(`§c[材質診斷] 找不到以下方塊的材質：${displayedTypes}${remainingText}`);
+    }
 }
 
 world.beforeEvents.playerLeave.subscribe((event) => {
     if (event.player) {
+        versionNotifiedPlayers.delete(event.player.id);
         clearHologramEntities(event.player.id, event.player);
         clearPlayerBorder(event.player.id);
     }
@@ -803,9 +1188,9 @@ function copyArea(player, p1, p2) {
                 const b = dim.getBlock({ x, y, z });
                 if (b && !b.isAir) {
                     blocks.push({
-                        relX: x - minX,
-                        relY: y - minY,
-                        relZ: z - minZ,
+                        relX: x - p1.x,
+                        relY: y - p1.y,
+                        relZ: z - p1.z,
                         typeId: b.typeId,
                         permutation: b.permutation
                     });
@@ -820,6 +1205,11 @@ function copyArea(player, p1, p2) {
             y: maxY - minY + 1,
             z: maxZ - minZ + 1
         },
+        anchor: {
+            x: p1.x - minX,
+            y: p1.y - minY,
+            z: p1.z - minZ
+        },
         blocks: blocks,
         // 記錄複製當下玩家面向的方向，貼上時要用「目前方向 - 這個方向」的差值
         // 來旋轉，而不是直接套用貼上當下的絕對方向，否則複製與貼上時
@@ -829,6 +1219,7 @@ function copyArea(player, p1, p2) {
     };
 
     playerClipboards.set(player.id, clipboardData);
+    playerPendingRotations.set(player.id, 0);
     player.sendMessage(`§a[系統] 已成功複製區域！共包含 ${blocks.length} 個方塊。`);
     player.sendMessage(`§e▶ 請拿「選區工具」對目標位置右鍵，即可確定貼上起點！`);
 }
@@ -869,7 +1260,7 @@ function placeOneBlockFromInventory(player, container, dim, b, rotation, origin)
     const worldY = origin.y + b.relY;
     const worldZ = origin.z + rotated.rz;
 
-    const currentBlock = dim.getBlock({ x: worldX, y: worldY, z: worldZ });
+
     if (!currentBlock) return false;
     if (currentBlock.typeId === b.typeId) return true; // 已經是正確方塊，視為已完成
 
@@ -1023,10 +1414,13 @@ function buildFromInventoryBottomUp(player, preview) {
 function setPlacementTarget(player, targetPos, rotation = 0) {
     const clip = playerClipboards.get(player.id);
     if (!clip) return;
+    rotation = (rotation + (playerPendingRotations.get(player.id) ?? 0)) % 4;
+    playerPendingRotations.set(player.id, 0);
 
     const previewData = {
         origin: targetPos,
         size: clip.size,
+        anchor: clip.anchor,
         blocks: clip.blocks,
         rotation: rotation,
         layerFilter: -1
@@ -1045,7 +1439,6 @@ function startConstructProjection(player, preview) {
 
     refreshHologramEntities(player, preview);
 
-    const { origin, size, rotation } = preview;
     const dim = player.dimension;
 
     const intervalId = system.runInterval(() => {
@@ -1057,10 +1450,10 @@ function startConstructProjection(player, preview) {
         for (const b of stillPreview.blocks) {
             if (stillPreview.layerFilter !== -1 && b.relY !== stillPreview.layerFilter) continue;
 
-            const rotated = rotateRelCoords(b.relX, b.relZ, size.x, size.z, rotation);
-            const worldX = origin.x + rotated.rx;
-            const worldY = origin.y + b.relY;
-            const worldZ = origin.z + rotated.rz;
+            const rotated = rotateRelCoords(b.relX, b.relZ, stillPreview.size.x, stillPreview.size.z, stillPreview.rotation);
+            const worldX = stillPreview.origin.x + rotated.rx;
+            const worldY = stillPreview.origin.y + b.relY;
+            const worldZ = stillPreview.origin.z + rotated.rz;
 
             const currentBlock = dim.getBlock({ x: worldX, y: worldY, z: worldZ });
 
@@ -1083,12 +1476,19 @@ function pasteStructure(player) {
     const dim = player.dimension;
     const { origin, size, rotation, blocks } = preview;
 
-    const minX = origin.x;
-    const maxX = origin.x + size.x - 1;
-    const minY = origin.y;
-    const maxY = origin.y + size.y - 1;
-    const minZ = origin.z;
-    const maxZ = origin.z + size.z - 1;
+    const anchor = preview.anchor ?? { x: 0, y: 0, z: 0 };
+    const corners = [
+        rotateRelCoords(-anchor.x, -anchor.z, size.x, size.z, rotation),
+        rotateRelCoords(size.x - 1 - anchor.x, -anchor.z, size.x, size.z, rotation),
+        rotateRelCoords(-anchor.x, size.z - 1 - anchor.z, size.x, size.z, rotation),
+        rotateRelCoords(size.x - 1 - anchor.x, size.z - 1 - anchor.z, size.x, size.z, rotation)
+    ];
+    const minX = origin.x + Math.min(...corners.map((corner) => corner.rx));
+    const maxX = origin.x + Math.max(...corners.map((corner) => corner.rx));
+    const minY = origin.y - anchor.y;
+    const maxY = minY + size.y - 1;
+    const minZ = origin.z + Math.min(...corners.map((corner) => corner.rz));
+    const maxZ = origin.z + Math.max(...corners.map((corner) => corner.rz));
 
     recordUndoSnapshot(player, minX, maxX, minY, maxY, minZ, maxZ);
 
@@ -1274,10 +1674,11 @@ function openMainMenu(player) {
     const p1Text = sel.p1 ? `${sel.p1.x}, ${sel.p1.y}, ${sel.p1.z}` : "未設定";
     const p2Text = sel.p2 ? `${sel.p2.x}, ${sel.p2.y}, ${sel.p2.z}` : "未設定";
     const clipText = clip ? `已複製 (${clip.blocks.length} 個方塊)` : "無";
-    const rotText = preview ? `${(preview.rotation % 4 + 4) % 4 * 90}°` : "0°";
+    const rotation = preview?.rotation ?? playerPendingRotations.get(player.id) ?? 0;
+    const rotText = `${((rotation % 4 + 4) % 4) * 90}°`;
 
     const form = new ActionFormData();
-    form.title("方塊統計控制台");
+    form.title(`方塊統計控制台 v${BLOCKCOUNTER_VERSION}`);
     form.body(`目前座標：\nP1: §a${p1Text}\n§rP2: §a${p2Text}\n剪貼簿狀態：§e${clipText}\n投影角度：§b${rotText}`);
 
     // 用陣列依序註冊按鈕文字與對應動作，避免手動計算 index 造成錯位。
@@ -1304,16 +1705,16 @@ function openMainMenu(player) {
             label: "📍 手動輸入放置起點座標",
             run: () => openPlacementCoordForm(player)
         });
+        actions.push({
+            label: `🔄 旋轉投影角度 (目前 ${rotText})`,
+            run: () => rotatePreviewInPlace(player, preview)
+        });
     }
 
     if (preview) {
         actions.push({
             label: "🥞 切換分層顯示 (Layer Mode)",
             run: () => openLayerSelectMenu(player, preview)
-        });
-        actions.push({
-            label: `🔄 旋轉投影角度 (目前 ${rotText})`,
-            run: () => rotatePreviewInPlace(player, preview)
         });
         actions.push({
             label: "✨ 一鍵貼上/建置結構",
@@ -1353,6 +1754,7 @@ function openMainMenu(player) {
             playerSelections.delete(player.id);
             playerClipboards.delete(player.id);
             playerPreviews.delete(player.id);
+            playerPendingRotations.delete(player.id);
             clearPlayerBorder(player.id);
             clearHologramEntities(player.id, player);
             player.sendMessage("§e[系統] 已清除所有座標與投影狀態，蹲下+右鍵可重新框選 P1/P2。");
@@ -1372,18 +1774,19 @@ function openMainMenu(player) {
  * 不需要玩家重新站位、重新面向，馬上刷新全息實體。
  */
 function rotatePreviewInPlace(player, preview) {
-    if (!preview) return;
+    if (!preview) {
+        const rotation = ((playerPendingRotations.get(player.id) ?? 0) + 1) % 4;
+        playerPendingRotations.set(player.id, rotation);
+        player.sendMessage(`§b[投影] 已設定待放置角度 ${rotation * 90}°`);
+        system.run(() => openMainMenu(player));
+        return;
+    }
+
     preview.rotation = ((preview.rotation ?? 0) + 1) % 4;
     playerPreviews.set(player.id, preview);
     refreshHologramEntities(player, preview);
     player.sendMessage(`§b[投影] 已旋轉至 ${preview.rotation * 90}°`);
-    // 注意：這裡故意「不」自動重新打開選單。
-    // ActionFormData 選單是全螢幕的，選完按鈕後會先自動關閉；
-    // 如果馬上呼叫 openMainMenu() 重開，玩家會完全看不到世界中
-    // 全息投影其實已經即時旋轉了 (選單瞬間又蓋滿畫面)，
-    // 感覺就像「按了沒反應」。拿掉這行，讓玩家能實際看到
-    // 全息投影在原地旋轉，跟 Litematica 一樣；要做其他操作
-    // 再用工具重新開一次選單即可。
+    system.run(() => openMainMenu(player));
 }
 
 /**
@@ -1496,6 +1899,7 @@ function openFilterMenu(player) {
     form.title("設定過濾方塊");
     form.body(body);
     form.button("➕ 新增過濾方塊");
+    form.button("📚 從方塊清單直接選取");
     form.button("➖ 移除過濾方塊");
     form.button("🔄 重置為預設清單");
     form.button("返回主選單");
@@ -1504,13 +1908,95 @@ function openFilterMenu(player) {
         if (res.selection === 0) {
             openAddFilterForm(player);
         } else if (res.selection === 1) {
-            openRemoveFilterForm(player);
+            openBlockFilterPicker(player);
         } else if (res.selection === 2) {
+            openRemoveFilterForm(player);
+        } else if (res.selection === 3) {
             playerFilterLists.set(player.id, [...DEFAULT_FILTER_LIST]);
             player.sendMessage("§a[設定] 過濾清單已重置！");
             openFilterMenu(player);
-        } else if (res.selection === 3) {
+        } else if (res.selection === 4) {
             openMainMenu(player);
+        }
+    });
+}
+
+function openBlockFilterPicker(player, query = "", page = 0) {
+    let blockIds;
+    try {
+        blockIds = BlockTypes.getAll()
+            .map((blockType) => blockType.id)
+            .filter((id) => id !== "minecraft:air")
+            .sort((a, b) => a.localeCompare(b));
+    } catch (error) {
+        console.warn(`[BlockCounter] 無法取得可選方塊清單: ${error}`);
+        player.sendMessage("§c[錯誤] 無法載入方塊清單，請確認目前 Minecraft 版本支援新版 Script API。");
+        return;
+    }
+
+    const filterList = getPlayerFilterList(player.id);
+    const normalizedQuery = query.trim().toLowerCase();
+    const matchingIds = normalizedQuery
+        ? blockIds.filter((id) => id.toLowerCase().includes(normalizedQuery))
+        : blockIds;
+    const pageSize = 18;
+    const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
+    const currentPage = Math.max(0, Math.min(page, pageCount - 1));
+    const pageIds = matchingIds.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+
+    const form = new ActionFormData();
+    form.title("選取要排除的方塊");
+    form.body(
+        `搜尋：${normalizedQuery || "全部方塊"}\n` +
+        `結果 ${matchingIds.length} 個 | 第 ${currentPage + 1}/${pageCount} 頁\n` +
+        "點擊方塊即可加入過濾清單；已加入的方塊會標示 ✓。"
+    );
+
+    form.button("🔎 搜尋方塊");
+    const actions = [];
+    for (const id of pageIds) {
+        const alreadyFiltered = filterList.includes(id);
+        form.button(`${alreadyFiltered ? "✓ " : ""}${id.replace("minecraft:", "")}`);
+        actions.push({ type: "block", id });
+    }
+
+    if (currentPage > 0) {
+        form.button("⬅ 上一頁");
+        actions.push({ type: "page", page: currentPage - 1 });
+    }
+    if (currentPage + 1 < pageCount) {
+        form.button("下一頁 ➡");
+        actions.push({ type: "page", page: currentPage + 1 });
+    }
+    form.button("返回過濾設定");
+    actions.push({ type: "back" });
+
+    safeShowForm(player, form, (response) => {
+        if (response.selection === 0) {
+            const searchForm = new ModalFormData();
+            searchForm.title("搜尋方塊");
+            searchForm.textField("輸入方塊名稱或 ID", "例如：stone、glass");
+            safeShowForm(player, searchForm, (searchResponse) => {
+                const searchTerm = String(searchResponse.formValues[0] ?? "").trim();
+                openBlockFilterPicker(player, searchTerm, 0);
+            });
+            return;
+        }
+
+        const action = actions[response.selection - 1];
+        if (!action) return;
+        if (action.type === "block") {
+            if (!filterList.includes(action.id)) {
+                filterList.push(action.id);
+                player.sendMessage(`§a[設定] 已將 ${action.id} 加入過濾清單！`);
+            } else {
+                player.sendMessage(`§e[設定] ${action.id} 已在過濾清單中。`);
+            }
+            openBlockFilterPicker(player, query, currentPage);
+        } else if (action.type === "page") {
+            openBlockFilterPicker(player, query, action.page);
+        } else {
+            openFilterMenu(player);
         }
     });
 }
@@ -1757,3 +2243,13 @@ function clearPlayerBorder(pId) {
         playerIntervals.delete(pId);
     }
 }
+
+world.afterEvents.playerSpawn.subscribe((event) => {
+    system.runTimeout(() => notifyPlayerOfVersion(event.player), 40);
+});
+
+system.runTimeout(() => {
+    for (const player of world.getPlayers()) {
+        notifyPlayerOfVersion(player);
+    }
+}, 40);

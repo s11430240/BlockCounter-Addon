@@ -11,7 +11,43 @@
           "type": "int",
           "range": [
             0,
-            148
+            258
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "custom:tex_side": {
+          "type": "int",
+          "range": [
+            0,
+            258
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "custom:tex_top": {
+          "type": "int",
+          "range": [
+            0,
+            258
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "custom:tex_bottom": {
+          "type": "int",
+          "range": [
+            0,
+            258
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "custom:multi_face": {
+          "type": "int",
+          "range": [
+            0,
+            1
           ],
           "default": 0,
           "client_sync": true
@@ -23,8 +59,12 @@
         "width": 0.0,
         "height": 0.0
       },
+      "minecraft:push_through": {
+        "value": 1.0
+      },
       "minecraft:physics": {
-        "has_gravity": false
+        "has_gravity": false,
+        "has_collision": false
       }
     }
   }
