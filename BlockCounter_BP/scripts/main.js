@@ -43,7 +43,7 @@ const DEFAULT_FILTER_LIST = [
 // ==========================================
 // 1-1. 方塊材質對照表 (index 必須與 RP 的
 //      render_controllers / entity 貼圖陣列順序完全一致，
-//      index 0 為找不到對應材質時的預留 "未知材質" 貼圖)
+//      index 0 為診斷貼圖，未知材質以 index 1 石頭貼圖備援)
 // ==========================================
 
 const BLOCK_TEXTURE_TABLE = [
@@ -178,11 +178,27 @@ const BLOCK_TEXTURE_TABLE = [
     [129, ["minecraft:green_terracotta"]],
     [130, ["minecraft:red_terracotta"]],
     [131, ["minecraft:black_terracotta"]],
-    [132, ["minecraft:terracotta"]]
+    [132, ["minecraft:terracotta"]],
+    [133, ["minecraft:cactus"]],
+    [134, ["minecraft:chest", "minecraft:trapped_chest"]],
+    [135, ["minecraft:ender_chest"]],
+    [136, ["minecraft:barrel"]],
+    [137, ["minecraft:composter"]],
+    [138, ["minecraft:dispenser"]],
+    [139, ["minecraft:dropper"]],
+    [140, ["minecraft:observer"]],
+    [141, ["minecraft:tnt"]],
+    [142, ["minecraft:jukebox"]],
+    [143, ["minecraft:hopper"]],
+    [144, ["minecraft:mangrove_planks"]],
+    [145, ["minecraft:bamboo_planks"]],
+    [146, ["minecraft:cherry_planks"]],
+    [147, ["minecraft:crimson_planks"]],
+    [148, ["minecraft:warped_planks"]]
 ];
 
-// 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
-const UNKNOWN_TEXTURE_INDEX = 0;
+// index 0 保留棋盤格供診斷；未知方塊改用石頭，避免投影出現紫黑棋盤格。
+const FALLBACK_TEXTURE_INDEX = 1;
 
 const BLOCK_TEXTURE_INDEX_MAP = new Map();
 for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
@@ -192,17 +208,16 @@ for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
 }
 
 /**
- * 依方塊 typeId 找出對應的材質索引 (對應 RP 貼圖陣列)。
- * 找不到對應材質時，回傳 UNKNOWN_TEXTURE_INDEX，而不是靜默顯示成泥土。
+ * 依方塊 typeId 找出對應的材質索引；找不到時以石頭貼圖備援。
  */
 function getTextureIndexForBlock(typeId) {
-    if (!typeId) return UNKNOWN_TEXTURE_INDEX;
+    if (!typeId) return FALLBACK_TEXTURE_INDEX;
     if (BLOCK_TEXTURE_INDEX_MAP.has(typeId)) return BLOCK_TEXTURE_INDEX_MAP.get(typeId);
 
     const aliasId = resolveNonFullBlockAlias(typeId);
     if (aliasId && BLOCK_TEXTURE_INDEX_MAP.has(aliasId)) return BLOCK_TEXTURE_INDEX_MAP.get(aliasId);
 
-    return UNKNOWN_TEXTURE_INDEX;
+    return FALLBACK_TEXTURE_INDEX;
 }
 
 // ==========================================
@@ -227,8 +242,9 @@ const BLOCK_FALLBACK_MAP = {
     "minecraft:chain": "minecraft:iron_block",
     "minecraft:scaffolding": "minecraft:oak_planks",
     "minecraft:ladder": "minecraft:oak_planks",
-    "minecraft:item_frame": "minecraft:oak_planks",
-    "minecraft:glow_item_frame": "minecraft:oak_planks",
+    "minecraft:torch": "minecraft:glowstone",
+    "minecraft:redstone_torch": "minecraft:redstone_ore",
+    "minecraft:soul_torch": "minecraft:soul_sand",
 
     // --- 範例中明確提到的方塊，直接寫死對照，確保 100% 正確 ---
     "minecraft:spruce_stairs": "minecraft:spruce_planks",
@@ -272,7 +288,7 @@ const BLOCK_FALLBACK_MAP = {
 // 1-3. 非完整方塊 (半磚/樓梯/按鈕/門/檔板/柵欄/牆/壓力板) 材質備援
 //      全息實體只有「同材質的完整方塊」貼圖，所以遇到這類方塊時，
 //      改用它「同材質的完整方塊」代替顯示，避免出現黑紫網格 (Missing Texture)。
-//      優先順序：BLOCK_FALLBACK_MAP (明確指定) > 後綴自動推算 > 未知材質棋盤格
+//      優先順序：BLOCK_FALLBACK_MAP (明確指定) > 後綴自動推算 > 石頭材質備援
 // ==========================================
 
 // 木頭類方塊，去掉結構後綴會得到樹種名稱，直接補上 "_planks"
@@ -358,19 +374,6 @@ function resolveNonFullBlockAlias(typeId) {
 
     NON_FULL_ALIAS_CACHE.set(typeId, result);
     return result;
-}
-
-/**
- * 取得全息實體使用的完整方塊材質 ID；不修改投影資料中的原始方塊 ID。
- */
-function getBlockGeometryWithFallback(blockId) {
-    if (!blockId) return "minecraft:stone";
-    if (BLOCK_TEXTURE_INDEX_MAP.has(blockId)) return blockId;
-
-    const fallbackId = resolveNonFullBlockAlias(blockId);
-    if (fallbackId && BLOCK_TEXTURE_INDEX_MAP.has(fallbackId)) return fallbackId;
-
-    return "minecraft:stone";
 }
 
 // ==========================================
@@ -657,8 +660,7 @@ function refreshHologramEntities(player, preview) {
             // 依實際方塊 typeId 設定材質索引 entity property，
             // render controller 會依此索引切換成對應的貼圖陣列成員，
             // 使全息投影的材質與被複製/選取的方塊材質一致。
-            const geometryId = getBlockGeometryWithFallback(b.typeId);
-            const texIndex = getTextureIndexForBlock(geometryId);
+            const texIndex = getTextureIndexForBlock(b.typeId);
             try {
                 holo.setProperty("custom:tex_index", texIndex);
             } catch (e) {}

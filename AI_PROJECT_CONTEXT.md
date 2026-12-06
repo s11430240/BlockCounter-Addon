@@ -1,0 +1,275 @@
+# BlockCounter 專案 AI 上下文
+
+> 給後續 AI 維護、除錯或擴充此專案時使用的整合摘要。此文件只描述目前版本，不替代原始程式與 JSON 設定。
+
+## 1. 專案定位
+
+BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
+
+- 三維區域選取與方塊數量統計
+- Y 軸分層統計與方塊過濾清單
+- 區域複製、旋轉全息投影、分層投影與手動座標放置
+- 生存模式 Easy-Place：右鍵全息方塊消耗背包材料放置
+- 生存模式由下而上批次建造
+- 結構貼上與上一次貼上／編輯操作的 Undo
+- 背包與選定界伏盒／箱子／木桶等容器的缺料比對
+- 區域清空、填滿與指定方塊替換
+
+目前版本：`1.0.4`。
+
+## 2. 技術與環境
+
+- 平台：Minecraft Bedrock Edition
+- 行為包最小引擎版本：`1.20.80`
+- 主要依賴：`@minecraft/server 1.10.0`
+- UI 依賴：`@minecraft/server-ui 1.2.0`
+- 主邏輯語言：JavaScript
+- 建置工具：npm 與 `bestzip`
+- 建置指令：`npm run build`
+- 建置產物：`BlockCounter.mcaddon`
+
+建置時將 `BlockCounter_BP/` 與 `BlockCounter_RP/` 包成 `.mcaddon`。根目錄不應把來源檔案名稱或 manifests 的 UUID 隨意改動。
+
+## 3. 專案目錄與職責
+
+- `BlockCounter_BP/`：行為包
+  - `manifest.json`：BP 套件資訊、腳本模組與 Script API 依賴
+  - `blocks/block_counter.json`：自訂方塊定義
+  - `entities/hologram_block.json`：全息方塊實體定義，包含材質索引 property
+  - `items/`：統計工具、選區工具、缺料比對器的物品定義
+  - `scripts/main.js`：所有遊戲邏輯、選單、複製／貼上、統計、編輯與全息投影
+- `BlockCounter_RP/`：資源包
+  - `manifest.json`：RP 套件資訊
+  - `entity/hologram_block.entity.json`：全息實體材質、幾何與 render controller 連結
+  - `models/entity/hologram_cube.geo.json`：完整立方體幾何
+  - `render_controllers/hologram_block.render_controllers.json`：依材質索引選擇貼圖
+  - `textures/item_texture.json`：三種自訂物品圖示的 atlas 名稱
+  - `textures/blocks/hologram_unknown.png`：未知方塊材質備援貼圖
+  - `textures/items/`：三種物品圖示
+- `README.md`：基本專案與功能說明
+- `package.json`：建置腳本與 `bestzip` 相依
+- `BlockCounter.mcaddon`：已打包產物
+
+## 4. 核心實體與物品識別碼
+
+- 方塊：`custom:block_counter`
+- 全息實體：`custom:hologram_block`
+- 結果／控制工具：`custom:block_counter_tool`
+- 區域／投影選區工具：`custom:block_counter_selector`
+- 缺料比對器：`custom:block_counter_checker`
+
+物品右鍵透過 `world.afterEvents.itemUse` 或 `world.afterEvents.playerInteractWithBlock` 呼叫共同的 `handleToolInteraction()`。
+
+全息實體會使用 entity property `custom:tex_index`，其範圍目前是 `0~148`。屬性索引順序必須與：
+
+1. `BLOCK_TEXTURE_TABLE` 的 index
+2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_148`
+3. render controller 的 `Array.texture` 順序
+
+三者保持一致，否則投影材質可能顯示錯誤。
+
+## 5. `main.js` 核心資料結構
+
+所有資料以玩家 ID 為主鍵，儲存在記憶體中，不是持久化資料：
+
+- `playerSelections`：玩家目前的 P1／P2座標
+- `playerIntervals`：選區邊框與 Construct 投影檢查 interval
+- `playerFilterLists`：統計時排除的方塊 typeId
+- `playerClipboards`：複製區域的尺寸、方塊清單、來源面向
+- `playerPreviews`：投影基準座標、旋轉、分層、剩餘方塊
+- `activeHologramEntities`：目前產生的全息實體
+- `playerUndoHistory`：填滿／替換／貼上前的方塊快照
+
+玩家離開時會清理區域邊框、投影實體與部分玩家狀態。
+
+## 6. 主要功能流程
+
+### 區域選取與統計
+
+1. 手持 `block_counter_selector`。
+2. 蹲下並右鍵方塊：第一格設 P1，第二格設 P2。
+3. 設定完成後，顯示綠色粒子邊框並進行統計。
+4. 統計會掃描長方體內每個方塊，套用玩家自訂過濾清單。
+5. 結果包含總數、依方塊 ID 分類、區域尺寸與 Y 層分層資料。
+
+選區體積上限為 `250000` 方塊。超過上限會拒絕複製或統計，需在其他流程中保留相同限制。
+
+預設過濾方塊：
+
+- `minecraft:air`
+- `minecraft:dirt`
+- `minecraft:grass_block`
+- `minecraft:stone`
+- `minecraft:deepslate`
+- `minecraft:water`
+- `minecraft:lava`
+
+### 主選單
+
+`block_counter_tool` 右鍵開啟控制台，可執行：
+
+- 方塊統計與分層檢視
+- 複製目前區域
+- 手動輸入投影起點座標
+- 切換投影分層顯示
+- 原地旋轉投影至下一個 90 度角度
+- 一鍵貼上結構
+- 生存模式由下而上建造
+- Undo
+- 過濾清單管理
+- 手動修改 P1／P2
+- 清空、填滿、替換區域
+- 清除選區與投影
+
+### 複製與全息投影
+
+`copyArea()` 會：
+
+- 正規化 P1／P2 為最小／最大座標
+- 記錄不含 air 的方塊相對座標與原始 permutation
+- 記錄複製時玩家朝向，供貼上時計算相對旋轉
+- 將資料存入 `playerClipboards`
+
+複製流程只掃描選區中的方塊（`dimension.getBlock()`）；展示框等實體不會被複製或投影。要支援實體需另行實作實體快照、旋轉與放置流程。
+
+選區工具在未蹲下且剪貼簿有資料時，右鍵方塊會設定投影基準點。點擊面會套用外側偏移，避免投影埋入目標方塊內。
+
+投影支援 `0°、90°、180°、270°`。座標旋轉與方塊 permutation 都會同步處理，以維持門、樓梯、原木等方塊朝向。
+
+投影會透過 `refreshHologramEntities()` 重建全息實體：
+
+- 依分層設定略過方塊
+- 略過 air
+- 略過目標世界座標已是相同方塊的格子
+- 設定材質 index 與相對座標 dynamic properties
+
+每個全息實體記錄 ownerId 與 relX／relY／relZ，Easy-Place 可反查要放置的原始方塊。
+
+### 非完整方塊材質備援
+
+全息實體只有完整方塊材質貼圖。遇到階梯、半磚、門、柵欄、牆、按鈕、地毯等方塊時，`main.js` 使用：
+
+1. `BLOCK_FALLBACK_MAP` 明確對應
+2. `resolveNonFullBlockAlias()` 後綴自動推算
+3. 找不到時使用 index `1` 的石頭材質，避免未知方塊顯示紫黑棋盤格；index `0` 保留作診斷貼圖
+
+目前全息幾何每個方塊只使用一張貼圖並套用到六個面，因此工作台、箱子等方塊優先採用頂面貼圖改善俯視預覽；側面與方向面仍屬近似呈現。
+
+修改備援規則時優先更新 `BLOCK_FALLBACK_MAP`；只有規則通用時再修改樹種、特例或後綴推算邏輯。
+新增材質時須同步更新 `BLOCK_TEXTURE_TABLE`、RP entity texture 別名、render controller texture array 與 BP property range；未知材質採 index `1` 備援。
+
+### 貼上與 Undo
+
+`pasteStructure()` 會：
+
+- 記錄貼上目標區域快照
+- 套用相對座標旋轉
+- 套用方塊 permutation 或直接 setType
+- 清除全息投影與邊框
+
+`executeFill()`、`executeReplace()` 與貼上都會呼叫 `recordUndoSnapshot()`。一次只保留每位玩家最近一次操作的快照；執行 `performUndo()` 後刪除該快照。
+
+### 缺料比對
+
+缺料比對器會：
+
+1. 掃描目前 P1／P2 選區需求
+2. 合併玩家背包數量
+3. 若右鍵容器，也合併目標界伏盒／箱子／木桶數量
+4. 顯示每種方塊需求、現有、缺少數量
+5. 可發送聊天室報告
+6. 只有 `player.isOp` 會顯示 OP 一鍵補齊功能
+
+缺料物品使用 `new ItemStack(typeId, amount)` 補至背包，每次最多 64 個。
+
+### 生存模式建造
+
+單格 Easy-Place：
+
+- 玩家右鍵全息實體
+- 必須處於 Survival
+- 找到對應 relX／relY／relZ 方塊
+- 背包含相同 typeId 時 setPermutation／setType
+- 扣除背包一個物品
+- 從投影清單移除該格並刷新實體
+
+批次建造：
+
+- 排序為 relY，由低到高；同層再依 relZ／relX 排序
+- 僅處理目前分層設定允許的方塊
+- 缺少材料的格子保留投影，不會跳過中間層而強行懸空放置
+
+## 7. Script API 事件與執行模式
+
+主要事件：
+
+- `world.afterEvents.itemUse`
+- `world.afterEvents.playerInteractWithBlock`
+- `world.afterEvents.playerInteractWithEntity`
+- `world.beforeEvents.playerLeave`
+
+週期工作：
+
+- 選區邊框：每 10 ticks 重繪粒子邊框
+- Construct 投影衝突提示：每 15 ticks 比對目標座標並生成紅石粒子
+
+Script API 執行中使用 `system.run()` 避免直接在事件回呼內開表單或執行部分世界操作。以逾時或例外處理包住多人數量、實體與表單操作，避免單次失敗中斷整段邏輯。
+
+## 8. 資產與材質維護規則
+
+新增物品時需同步：
+
+- 行為包 `items/*.json` 的 identifier、icon 與顯示名稱
+- 資源包 `textures/item_texture.json`
+- 對應 PNG 圖示
+- `main.js` 的工具判斷與互動邏輯
+
+新增全息材質時需同步：
+
+- `main.js` 的 `BLOCK_TEXTURE_TABLE`
+- `hologram_block.entity.json` 的 texture 別名
+- `hologram_block.render_controllers.json` 的 texture array
+- 實體 property range 不可低於最大 texture index
+
+index `0` 的 `hologram_unknown.png` 保留作診斷材質；未知方塊實際使用 index `1` 的石頭貼圖備援。
+
+## 9. 已知設計限制
+
+- 玩家資料只存在記憶體，不會跨世界／伺服器重新啟動持久化。
+- 複製、投影與 Undo 的資料沒有世界儲存或資料庫持久化。
+- 結構複製只保存方塊與 permutation，不保存實體、方塊實體內詳細資料、容器內容或其他複雜 NBT 類資料。
+- 一次 Undo 只保存最近一次貼上／區域編輯操作。
+- 非完整方塊投影是近似完整方塊材質，不保證形狀完全一致。
+- 複製投影只處理方塊，不包含展示框等實體。
+- 缺料比對會比對方塊 typeId；特殊方塊、物品形式與方塊 ID 不一致時可能需要額外對應。
+- 區域清空／填滿／替換會直接修改世界，僅可透過最近一次快照 Undo。
+- 外掛或特殊 Script API 功能若被版本變更移除，需要同步檢查 manifest dependency 與主邏輯。
+
+## 10. 常見修改位置
+
+- 新增工具功能：先在 `handleToolInteraction()` 分流，再在 `openMainMenu()` 或相應表單函數實作。
+- 新增主選單按鈕：修改 `openMainMenu()` 的 `actions` 陣列，執行動作放在對應 `run`。
+- 修改統計過濾：修改 `DEFAULT_FILTER_LIST` 或 `openFilterMenu()` 流程。
+- 修改材質：檢查前述三個材質索引陣列／mapping。
+- 修改非完整方塊：優先修改 `BLOCK_FALLBACK_MAP`，再檢查 suffix matching。
+- 修改區域上限：同步修改 `MAX_BLOCK_LIMIT` 與所有超限提示／統計邏輯。
+- 修改貼上旋轉：檢查 `rotateRelCoords()`、`rotatePermutation()` 與 `getPlayerCardinalDirection()`。
+- 修改生存建造：檢查 `placeOneBlockFromInventory()`、`tryPlaceSingleHologramBlock()` 與 `buildFromInventoryBottomUp()`。
+- 修改選區邊框：檢查 `startBorderParticles()`、`clearPlayerBorder()` 與 `playerIntervals`。
+- 修改缺料比對：檢查 `checkContainerOrArea()`、`giveMissingItems()` 與容器判斷 `isContainer()`。
+
+## 11. 建議維護順序
+
+修改前先確認：
+
+1. 需要改的是資料定義、Script API 邏輯、資源材質，還是 UI。
+2. 是否涉及玩家狀態，並確認需要存於哪個 `Map`。
+3. 是否涉及方塊旋轉，並確認座標與 permutation 都同步。
+4. 是否涉及新增材質，並確認 0~148 索引完整同步。
+5. 是否涉及世界直接修改，並確認 Undo 快照在操作前完成。
+
+修改後至少執行：
+
+- `npm run build`
+- 檢查產物是否成功產生 `BlockCounter.mcaddon`
+- 在 Bedrock 測試區確認 P1／P2、統計、複製、投影、貼上、Undo、缺料比對與 Easy-Place。
