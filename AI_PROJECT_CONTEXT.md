@@ -15,7 +15,7 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 - 背包與選定界伏盒／箱子／木桶等容器的缺料比對
 - 區域清空、填滿與指定方塊替換
 
-目前版本：`1.1.7`。
+目前版本：`1.1.8`。
 
 ## 2. 技術與環境
 
@@ -65,11 +65,11 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 
 物品右鍵透過 `world.afterEvents.itemUse` 或 `world.afterEvents.playerInteractWithBlock` 呼叫共同的 `handleToolInteraction()`。
 
-全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom`、`custom:multi_face`、`custom:shape_index` 與四個 `custom:connection_*`。材質索引範圍是 `0~291`，形狀索引範圍是 `0~20`。材質索引必須與：
+全息實體會使用 entity properties `custom:tex_index`、`custom:tex_side`、`custom:tex_top`、`custom:tex_bottom`、`custom:multi_face`、`custom:shape_index` 與四個 `custom:connection_*`。材質索引範圍是 `0~546`，形狀索引範圍是 `0~20`。材質索引必須與：
 
 1. `BLOCK_TEXTURE_TABLE` 的 index
-2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_291`
-3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_291`
+2. `hologram_block.entity.json` 的 `tex_0` 至 `tex_546`
+3. render controller 四組 `Array.texture` 的 `Texture.tex_0` 至 `Texture.tex_546`
 4. BP property range 上限及 build 產生的 `block_texture_icons.js`
 
 材質索引與圖示資料保持一致；形狀索引則必須與 `HOLOGRAM_SHAPE`、RP model bones、render-controller part visibility 和 BP properties 同步。
@@ -274,7 +274,7 @@ index `0` 的 `hologram_unknown.png` 是未知材質診斷貼圖；找不到有�
 1. 需要改的是資料定義、Script API 邏輯、資源材質，還是 UI。
 2. 是否涉及玩家狀態，並確認需要存於哪個 `Map`。
 3. 是否涉及方塊旋轉，並確認座標與 permutation 都同步。
-4. 是否涉及新增材質，並確認 0~291 索引、圖示生成資料及四組 render-controller arrays 完整同步；`npm run build` 會在封包前驗證這些設定。
+4. 是否涉及新增材質，並確認 0~546 索引、圖示生成資料及四組 render-controller arrays 完整同步；`npm run build` 會在封包前驗證這些設定。
 5. 是否涉及世界直接修改，並確認 Undo 快照在操作前完成。
 
 修改後至少執行：
