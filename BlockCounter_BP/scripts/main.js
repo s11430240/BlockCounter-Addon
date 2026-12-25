@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.3";
+const BLOCKCOUNTER_VERSION = "1.4.4";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -3701,19 +3701,25 @@ function openExportCodeForm(player, chunkIndex = 0) {
 
     const form = new ActionFormData();
     form.title("匯出投影代碼");
-    form.body(`共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字，分成 ${chunkCount} 段（每段 ${BC_CODE_CHUNK_SIZE} 字）。\n` +
-        "代碼太長一次複製會被截斷，請一段一段複製，依序貼到另一個世界的「匯入投影代碼」，貼完會自動匯入。也可以用轉換工具存成檔案。");
-    form.button(`顯示第 ${current + 1}/${chunkCount} 段（全選複製）`);
+    form.body(`共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字。\n` +
+        "「顯示完整代碼」會一次顯示全部文字，全選即可一次複製；若被截斷，改用分段複製或轉換工具的匯入包。");
+    form.button("顯示完整代碼（一次全選複製）");
+    form.button(`顯示第 ${current + 1}/${chunkCount} 段（分段複製）`);
     if (current > 0) form.button("上一段");
     if (current + 1 < chunkCount) form.button("下一段");
     form.button("返回主選單");
     safeShowForm(player, form, (res) => {
-        const labels = ["show",
+        const labels = ["full", "show",
             ...(current > 0 ? ["prev"] : []),
             ...(current + 1 < chunkCount ? ["next"] : []),
             "back"];
         const action = labels[res.selection];
-        if (action === "show") {
+        if (action === "full") {
+            const codeForm = new ModalFormData();
+            codeForm.title(`投影代碼 完整 ${code.length} 字`);
+            codeForm.textField("全部代碼都在這裡，全選（Ctrl+A）一次複製。", "", code);
+            safeShowForm(player, codeForm, () => openExportCodeForm(player, current));
+        } else if (action === "show") {
             const codeForm = new ModalFormData();
             codeForm.title(`投影代碼 第 ${current + 1}/${chunkCount} 段`);
             codeForm.textField(`全選複製這一段（${chunk.length} 字），到另一個世界依序貼上。`, "", chunk);

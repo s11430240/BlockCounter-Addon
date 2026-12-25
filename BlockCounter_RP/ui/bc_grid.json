@@ -112,7 +112,7 @@
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
-                  -130,
+                  -124,
                   -22
                 ],
                 "layer": 2,
@@ -671,7 +671,7 @@
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
-                  -130,
+                  -124,
                   110
                 ],
                 "layer": 2,
@@ -769,7 +769,7 @@
           "type": "panel",
           "size": [
             312,
-            300
+            240
           ],
           "anchor_from": "center",
           "anchor_to": "center",
@@ -790,7 +790,7 @@
                 "texture": "textures/ui/dialog_background_opaque",
                 "size": [
                   312,
-                  300
+                  240
                 ],
                 "layer": 0
               }
@@ -868,8 +868,8 @@
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
-                  -60,
-                  -62
+                  -75,
+                  -92
                 ],
                 "layer": 2,
                 "controls": [
