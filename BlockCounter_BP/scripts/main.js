@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.7";
+const BLOCKCOUNTER_VERSION = "1.4.8";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -1893,7 +1893,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
     } else if (typeId.endsWith("_wall")) {
         shapeIndex = HOLOGRAM_SHAPE.WALL;
     } else if (typeId.endsWith("_fence_gate")) {
-        shapeIndex = HOLOGRAM_SHAPE.FENCE_GATE;
+        shapeIndex = HOLOGRAM_SHAPE.WALL;
     } else if (typeId.endsWith("_fence")) {
         shapeIndex = HOLOGRAM_SHAPE.FENCE;
     } else if (typeId.endsWith("_pane") || typeId === "minecraft:iron_bars") {
@@ -1989,7 +1989,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         // cardinal_direction 是鉸鏈軸方向，門板平面與它平行，所以要再轉 90 度。
         finalYaw = (finalYaw + 90) % 360;
     }
-    if ([HOLOGRAM_SHAPE.BUTTON, HOLOGRAM_SHAPE.WALL_SIGN, HOLOGRAM_SHAPE.WALL_TORCH].includes(shapeIndex)) {
+    if ([HOLOGRAM_SHAPE.BUTTON, HOLOGRAM_SHAPE.WALL_SIGN].includes(shapeIndex)) {
         // facing 是朝外方向，幾何面板在北緣，要轉 180 度才貼到正確牆面。
         finalYaw = (finalYaw + 180) % 360;
     }
@@ -3772,10 +3772,11 @@ function openExportCodeForm(player, chunkIndex = 0) {
 
 function openImportCodeForm(player) {
     const form = new ModalFormData();
-    form.title("匯入投影代碼");
-    form.textField("一次貼上整段 BC1. 開頭的投影代碼，不限字數", "BC1....");
+    form.title("匯入投影代碼（多欄位一次貼完）");
+    form.textField("第 1 欄：貼代碼開頭（每欄上限 100 字，依序往下貼，貼完留空即可）", "BC1....");
+    for (let i = 2; i <= 30; i++) form.textField(`第 ${i} 欄`, "");
     safeShowForm(player, form, (res) => {
-        const code = String(res.formValues[0] ?? "").replace(/\s+/g, "");
+        const code = res.formValues.map((v) => String(v ?? "")).join("").replace(/\s+/g, "");
         if (!code) return;
         try {
             const { blocks, size } = bcApplyImportedCode(player, code);

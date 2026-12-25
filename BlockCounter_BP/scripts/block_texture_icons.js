@@ -554,7 +554,7 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/cave_vines_head",
     "textures/blocks/mangrove_propagule",
     "textures/blocks/sweet_berry_bush_stage2",
-    "textures/blocks/azalea_plant",
+    "textures/blocks/azalea_leaves",
     "textures/blocks/glow_lichen",
     "textures/blocks/hanging_roots",
     "textures/blocks/spore_blossom",

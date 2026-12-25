@@ -22,7 +22,7 @@ button{padding:8px 16px;margin:4px 4px 4px 0;cursor:pointer}
 <textarea id="code" placeholder="轉換出的 BC1. 代碼會出現在這裡；也可以把遊戲匯出的代碼貼進來轉成檔案"></textarea>
 <div>
 <button id="copy">複製代碼</button>
-<button id="chunks">分段複製（每段 800 字）</button>
+<button id="chunks">分段複製（每段 100 字，配合遊戲多欄位匯入）</button>
 <button id="downloadMc">下載 .mcstructure</button>
 <button id="downloadJson">下載 .json</button>
 <button id="downloadPack">下載匯入包 .mcpack（遊戲一次匯入）</button>
@@ -380,10 +380,15 @@ function makeImportPack(code) {
   };
   const script = `import { world, system } from "@minecraft/server";
 const chunks = ${JSON.stringify(chunks)};
-system.run(() => {
-  world.setDynamicProperty("bc:import:count", chunks.length);
-  chunks.forEach((chunk, i) => world.setDynamicProperty("bc:import:" + i, chunk));
-});`;
+function writeImport() {
+  try {
+    world.setDynamicProperty("bc:import:count", chunks.length);
+    chunks.forEach((chunk, i) => world.setDynamicProperty("bc:import:" + i, chunk));
+  } catch (e) { console.warn("[BlockCounter匯入包] " + e); }
+}
+system.run(writeImport);
+world.afterEvents.playerSpawn.subscribe(writeImport);
+system.runInterval(writeImport, 200);`;
   return makeZip({ "manifest.json": JSON.stringify(manifest, null, 2), "scripts/main.js": script });
 }
 
@@ -429,12 +434,12 @@ if (typeof document !== "undefined") {
   $("chunks").addEventListener("click", () => {
     const code = $("code").value.trim();
     const list = $("chunkList"); list.innerHTML = "";
-    const count = Math.ceil(code.length / 800);
+    const count = Math.ceil(code.length / 100);
     for (let i = 0; i < count; i++) {
       const btn = document.createElement("button");
       btn.textContent = `複製第 ${i + 1}/${count} 段`;
       btn.addEventListener("click", async () => {
-        await navigator.clipboard.writeText(code.slice(i * 800, (i + 1) * 800));
+        await navigator.clipboard.writeText(code.slice(i * 100, (i + 1) * 100));
         $("status").textContent = `已複製第 ${i + 1}/${count} 段，到遊戲匯入依序貼上。`;
       });
       list.appendChild(btn);

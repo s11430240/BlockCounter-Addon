@@ -53,7 +53,7 @@
                   14
                 ],
                 "text_alignment": "center",
-                "font_size": "normal",
+                "font_size": "large",
                 "color": [
                   0.2,
                   0.2,
@@ -87,7 +87,7 @@
                   10
                 ],
                 "text_alignment": "center",
-                "font_size": "small",
+                "font_size": "normal",
                 "color": [
                   0.3,
                   0.3,
@@ -810,7 +810,7 @@
                   14
                 ],
                 "text_alignment": "center",
-                "font_size": "normal",
+                "font_size": "large",
                 "color": [
                   0.2,
                   0.2,
@@ -843,7 +843,7 @@
                   296,
                   34
                 ],
-                "font_size": "small",
+                "font_size": "normal",
                 "color": [
                   0.2,
                   0.2,
@@ -1163,7 +1163,7 @@
           "type": "label",
           "layer": 11,
           "text": "#bc_count",
-          "font_size": "small",
+          "font_size": "normal",
           "color": [
             1,
             1,
@@ -1199,7 +1199,7 @@
           "type": "label",
           "layer": 11,
           "text": "#bc_name",
-          "font_size": "small",
+          "font_size": "normal",
           "color": [
             0.15,
             0.15,
@@ -1275,7 +1275,7 @@
           "type": "label",
           "layer": 10,
           "text": "#form_button_text",
-          "font_size": "small",
+          "font_size": "normal",
           "color": [
             0.15,
             0.15,
@@ -1346,7 +1346,7 @@
           "type": "label",
           "layer": 10,
           "text": "#form_button_text",
-          "font_size": "small",
+          "font_size": "normal",
           "color": [
             0.15,
             0.15,
