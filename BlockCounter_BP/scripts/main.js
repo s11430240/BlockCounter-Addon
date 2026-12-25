@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.1.8";
+const BLOCKCOUNTER_VERSION = "1.2.0";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -619,7 +619,21 @@ for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
     }
 }
 
+const BLOCK_ICON_OVERRIDES = {
+    // 這些方塊沒有可直接當表單圖示的原版貼圖，不覆寫會顯示紫黑格子。
+    "minecraft:water": "textures/items/bucket_water",
+    "minecraft:flowing_water": "textures/items/bucket_water",
+    "minecraft:lava": "textures/items/bucket_lava",
+    "minecraft:flowing_lava": "textures/items/bucket_lava",
+    "minecraft:air": "textures/items/bucket_empty",
+    "custom:block_counter": "textures/items/block_counter_icon",
+    "custom:block_counter_tool": "textures/items/block_counter_icon",
+    "custom:block_counter_selector": "textures/items/block_counter_selector_icon",
+    "custom:block_counter_checker": "textures/items/block_counter_checker_icon"
+};
+
 function getBlockIconPath(typeId, permutation) {
+    if (BLOCK_ICON_OVERRIDES[typeId]) return BLOCK_ICON_OVERRIDES[typeId];
     const textureIndex = getTextureIndexForBlock(typeId, permutation);
     return BLOCK_TEXTURE_ICON_PATHS[textureIndex] ?? BLOCK_TEXTURE_ICON_PATHS[UNKNOWN_TEXTURE_INDEX];
 }
@@ -660,7 +674,7 @@ const CROSS_SHAPE_BLOCK_IDS = new Set([
     "minecraft:warped_fungus", "minecraft:crimson_roots", "minecraft:warped_roots"
 ]);
 
-function getHologramShape(typeId, permutation, projectionRotation) {
+function getHologramShape(typeId, permutation, projectionRotation, neighborConnections = null) {
     const states = permutation ? permutation.getAllStates() : {};
     const stateValue = (...keys) => {
         for (const key of keys) {
@@ -730,22 +744,34 @@ function getHologramShape(typeId, permutation, projectionRotation) {
     const railYaw = railDirection === "east_west" || railDirection === "ascending_east" ||
         railDirection === "ascending_west" ? 90 : 0;
     const rotatesWithFacing = [
-        HOLOGRAM_SHAPE.STAIRS_BOTTOM, HOLOGRAM_SHAPE.STAIRS_TOP, HOLOGRAM_SHAPE.FENCE,
+        HOLOGRAM_SHAPE.STAIRS_BOTTOM, HOLOGRAM_SHAPE.STAIRS_TOP,
         HOLOGRAM_SHAPE.FENCE_GATE, HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.BUTTON,
         HOLOGRAM_SHAPE.TORCH, HOLOGRAM_SHAPE.RAIL, HOLOGRAM_SHAPE.SIGN
     ].includes(shapeIndex);
 
-    const connections = {};
+    // 連接方向以「複製來源座標」為準算好，再依投影旋轉角度轉到世界方向。
+    // 柵欄與玻璃窗格的連接不是 permutation 狀態，必須由呼叫端依剪貼簿鄰居傳入，
+    // 否則只會顯示中間柱子、沒有橫桿；牆則可退回讀 wall_connection_type_* 狀態。
+    const sourceConnections = {};
     for (const directionName of ["north", "south", "east", "west"]) {
+        if (neighborConnections) {
+            sourceConnections[directionName] = neighborConnections[directionName] ? 1 : 0;
+            continue;
+        }
         const connection = stateValue(
             `wall_connection_type_${directionName}`,
             `connection_type_${directionName}`,
             `${directionName}_connection`,
             directionName
         );
-        connections[directionName] = connection === undefined ? 0 :
+        sourceConnections[directionName] = connection === undefined ? 0 :
             (connection === "none" || connection === "false" ? 0 :
                 (typeof connection === "number" ? Number(connection !== 0) : (isEnabled(connection) || typeof connection === "string" ? 1 : 0)));
+    }
+    const connections = { north: 0, south: 0, east: 0, west: 0 };
+    const rot = ((projectionRotation % 4) + 4) % 4;
+    for (const directionName of ["north", "south", "east", "west"]) {
+        connections[rotateHorizontalValue(directionName, rot)] = sourceConnections[directionName];
     }
 
     return {
@@ -889,6 +915,13 @@ function getTextureIndexForBlock(typeId, permutation) {
         return LEGACY_BLOCK_TEXTURE_DEFAULTS[typeId];
     }
 
+    if (DOOR_TEXTURE_PAIRS[typeId]) {
+        const states = permutation ? permutation.getAllStates() : {};
+        const upperBit = states.upper_block_bit ?? states["minecraft:upper_block_bit"];
+        const pair = DOOR_TEXTURE_PAIRS[typeId];
+        return upperBit === true || upperBit === 1 ? pair[1] : pair[0];
+    }
+
     if (BLOCK_TEXTURE_INDEX_MAP.has(typeId)) return BLOCK_TEXTURE_INDEX_MAP.get(typeId);
 
     const aliasId = resolveNonFullBlockAlias(typeId);
@@ -1005,22 +1038,9 @@ function getTextureFacesForBlock(typeId, permutation) {
         faces.top = 239;
         faces.bottom = 239;
         faces.multiFace = true;
-    } else if (DOOR_TEXTURE_PAIRS[typeId] || typeId === "minecraft:wooden_door") {
-        let pair = DOOR_TEXTURE_PAIRS[typeId];
-        const woodType = getLegacyWoodType(permutation);
-        if (!pair && woodType) {
-            const doorId = woodType === "oak" ? "minecraft:oak_door" : `minecraft:${woodType}_door`;
-            pair = DOOR_TEXTURE_PAIRS[doorId];
-        }
-        if (pair) {
-            const upperBit = states.upper_block_bit ?? states["minecraft:upper_block_bit"];
-            const textureIndex = upperBit === true || upperBit === 1 ? pair[1] : pair[0];
-            faces.top = textureIndex;
-            faces.bottom = textureIndex;
-            faces.side = textureIndex;
-            faces.multiFace = true;
-        }
     }
+    // 門的上下半貼圖已由 getTextureIndexForBlock 依 upper_block_bit 選好，
+    // 不可再開 multiFace，否則會多畫一層完整方塊外殼蓋住門板。
 
     return faces;
 }
@@ -1466,6 +1486,42 @@ function clearHologramEntities(pId, player = null) {
     }
 }
 
+
+// 牆／柵欄／窗格在投影裡要不要往某方向伸出連接臂，看剪貼簿裡那個方向
+// 有沒有可連接的鄰居（同類、柵欄門，或近似完整方塊）。
+function hologramConnectionCategory(typeId) {
+    if (typeId.endsWith("_wall")) return "wall";
+    if (typeId.endsWith("_fence_gate")) return "fence_gate";
+    if (typeId.endsWith("_fence")) return "fence";
+    if (typeId.endsWith("_pane") || typeId === "minecraft:iron_bars") return "pane";
+    return null;
+}
+
+function isConnectableNeighbor(typeId) {
+    if (!typeId || typeId === "minecraft:air") return false;
+    if (hologramConnectionCategory(typeId)) return true;
+    const nonSolidSuffixes = ["_carpet", "_pressure_plate", "_button", "_torch", "_rail",
+        "_sign", "_sapling", "_flower", "_door", "_trapdoor", "_slab", "_stairs"];
+    if (nonSolidSuffixes.some((suffix) => typeId.endsWith(suffix))) return false;
+    return !["minecraft:lever", "minecraft:lantern", "minecraft:soul_lantern",
+        "minecraft:chain", "minecraft:ladder", "minecraft:vine", "minecraft:scaffolding",
+        "minecraft:rail", "minecraft:torch", "minecraft:end_rod", "minecraft:snow_layer",
+        "minecraft:redstone_wire", "minecraft:tripwire"].includes(typeId);
+}
+
+function computeNeighborConnections(block, occupancy) {
+    if (!hologramConnectionCategory(block.typeId)) return null;
+    const offsets = {
+        north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0]
+    };
+    const connections = {};
+    for (const [direction, [dx, dz]] of Object.entries(offsets)) {
+        const neighborType = occupancy.get(`${block.relX + dx},${block.relY},${block.relZ + dz}`);
+        connections[direction] = isConnectableNeighbor(neighborType) ? 1 : 0;
+    }
+    return connections;
+}
+
 function refreshHologramEntities(player, preview) {
     const pId = player.id;
     clearHologramEntities(pId, player);
@@ -1474,6 +1530,7 @@ function refreshHologramEntities(player, preview) {
     const dim = player.dimension;
     const createdEntities = [];
     const pendingTextureProperties = [];
+    const occupancy = new Map(blocks.map((b) => [`${b.relX},${b.relY},${b.relZ}`, b.typeId]));
     const unknownTextureTypes = new Set();
     const texturePropertyErrors = [];
 
@@ -1496,7 +1553,7 @@ function refreshHologramEntities(player, preview) {
 
             createdEntities.push(holo);
 
-            const shape = getHologramShape(b.typeId, b.permutation, rotation);
+            const shape = getHologramShape(b.typeId, b.permutation, rotation, computeNeighborConnections(b, occupancy));
             try {
                 holo.setRotation({ x: 0, y: shape.yaw });
             } catch (error) {
@@ -1536,7 +1593,9 @@ function refreshHologramEntities(player, preview) {
                 entry.entity.setProperty("custom:tex_side", entry.faces.side);
                 entry.entity.setProperty("custom:tex_top", entry.faces.top);
                 entry.entity.setProperty("custom:tex_bottom", entry.faces.bottom);
-                entry.entity.setProperty("custom:multi_face", entry.faces.multiFace ? 1 : 0);
+                // 多面貼圖的外殼是完整方塊形狀，非完整方塊（門、地毯等）開了會被外殼蓋住。
+                entry.entity.setProperty("custom:multi_face",
+                    entry.faces.multiFace && entry.shape.shapeIndex === HOLOGRAM_SHAPE.FULL ? 1 : 0);
                 entry.entity.setProperty("custom:shape_index", entry.shape.shapeIndex);
                 for (const direction of ["north", "south", "east", "west"]) {
                     entry.entity.setProperty(`custom:connection_${direction}`, entry.shape.connections[direction]);
@@ -2145,6 +2204,220 @@ function giveMissingItems(player, missingItems) {
 // 7. 使用者介面選單 (含 Undo)
 // ==========================================
 
+
+// ==========================================
+// 投影匯出／匯入代碼 (跨世界搬移)
+// Bedrock Script API 不能讀寫檔案，所以投影以文字代碼搬移：
+// 在舊世界匯出複製整段代碼，到新世界貼上匯入即可，不需要任何檔案。
+// 格式：BC1. + base64url(調色盤 + 相對座標的二進位資料)
+// ==========================================
+// BC-CODEC-START
+const BC_CODE_PREFIX = "BC1.";
+const BC_BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+function bcEncodeBytesToBase64(bytes) {
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 3) {
+        const a = bytes[i], b = bytes[i + 1] ?? 0, c = bytes[i + 2] ?? 0;
+        out += BC_BASE64[a >> 2];
+        out += BC_BASE64[((a & 3) << 4) | (b >> 4)];
+        if (i + 1 < bytes.length) out += BC_BASE64[((b & 15) << 2) | (c >> 6)];
+        if (i + 2 < bytes.length) out += BC_BASE64[c & 63];
+    }
+    return out;
+}
+
+function bcDecodeBase64ToBytes(text) {
+    const clean = text.replace(/[^A-Za-z0-9\-_]/g, "");
+    const bytes = [];
+    let buffer = 0, bits = 0;
+    for (const ch of clean) {
+        const value = BC_BASE64.indexOf(ch);
+        if (value === -1) throw new Error("代碼含有無效字元");
+        buffer = (buffer << 6) | value;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            bytes.push((buffer >> bits) & 255);
+        }
+    }
+    return bytes;
+}
+
+function bcWriteVarint(bytes, value) {
+    let v = value >>> 0;
+    do {
+        let byte = v & 127;
+        v >>>= 7;
+        if (v) byte |= 128;
+        bytes.push(byte);
+    } while (v);
+}
+
+function bcWriteZigzag(bytes, value) {
+    bcWriteVarint(bytes, (value << 1) ^ (value >> 31));
+}
+
+function bcWriteString(bytes, text) {
+    const encoded = [];
+    for (let i = 0; i < text.length; i++) {
+        let code = text.charCodeAt(i);
+        if (code < 128) encoded.push(code);
+        else if (code < 2048) encoded.push(192 | (code >> 6), 128 | (code & 63));
+        else encoded.push(224 | (code >> 12), 128 | ((code >> 6) & 63), 128 | (code & 63));
+    }
+    bcWriteVarint(bytes, encoded.length);
+    for (const byte of encoded) bytes.push(byte);
+}
+
+// clipboard: { size, anchor, blocks: [{relX, relY, relZ, typeId, states}] }
+function encodeClipboardToCode(clipboard) {
+    const palette = [];
+    const paletteIndex = new Map();
+    const entries = clipboard.blocks.map((block) => {
+        const key = `${block.typeId}\n${JSON.stringify(block.states ?? {})}`;
+        if (!paletteIndex.has(key)) {
+            paletteIndex.set(key, palette.length);
+            palette.push({ typeId: block.typeId, states: block.states ?? {} });
+        }
+        return { ...block, palette: paletteIndex.get(key) };
+    }).sort((a, b) => a.relY - b.relY || a.relZ - b.relZ || a.relX - b.relX);
+
+    const bytes = [];
+    bcWriteVarint(bytes, clipboard.size.x);
+    bcWriteVarint(bytes, clipboard.size.y);
+    bcWriteVarint(bytes, clipboard.size.z);
+    bcWriteZigzag(bytes, clipboard.anchor?.x ?? 0);
+    bcWriteZigzag(bytes, clipboard.anchor?.y ?? 0);
+    bcWriteZigzag(bytes, clipboard.anchor?.z ?? 0);
+    bcWriteVarint(bytes, palette.length);
+    for (const entry of palette) {
+        bcWriteString(bytes, entry.typeId);
+        bcWriteString(bytes, JSON.stringify(entry.states));
+    }
+    bcWriteVarint(bytes, entries.length);
+    let prevY = 0, prevZ = 0, prevX = 0;
+    for (const entry of entries) {
+        bcWriteZigzag(bytes, entry.relY - prevY);
+        bcWriteZigzag(bytes, entry.relZ - prevZ);
+        bcWriteZigzag(bytes, entry.relX - prevX);
+        bcWriteVarint(bytes, entry.palette);
+        prevY = entry.relY; prevZ = entry.relZ; prevX = entry.relX;
+    }
+    return BC_CODE_PREFIX + bcEncodeBytesToBase64(bytes);
+}
+
+function decodeCodeToClipboard(code) {
+    const text = String(code ?? "").trim();
+    if (!text.startsWith(BC_CODE_PREFIX)) throw new Error("這不是 BlockCounter 投影代碼（開頭應為 BC1.）");
+    const bytes = bcDecodeBase64ToBytes(text.slice(BC_CODE_PREFIX.length));
+    let pos = 0;
+    const readVarint = () => {
+        let result = 0, shift = 0;
+        while (true) {
+            if (pos >= bytes.length) throw new Error("代碼不完整，請確認整段都複製到了");
+            const byte = bytes[pos++];
+            result |= (byte & 127) << shift;
+            if (!(byte & 128)) return result >>> 0;
+            shift += 7;
+            if (shift > 35) throw new Error("代碼損壞");
+        }
+    };
+    const readZigzag = () => {
+        const value = readVarint();
+        return (value >>> 1) ^ -(value & 1);
+    };
+    const readString = () => {
+        const length = readVarint();
+        if (pos + length > bytes.length) throw new Error("代碼不完整，請確認整段都複製到了");
+        let out = "";
+        const end = pos + length;
+        while (pos < end) {
+            const a = bytes[pos++];
+            if (a < 128) out += String.fromCharCode(a);
+            else if (a < 224) out += String.fromCharCode(((a & 31) << 6) | (bytes[pos++] & 63));
+            else out += String.fromCharCode(((a & 15) << 12) | ((bytes[pos++] & 63) << 6) | (bytes[pos++] & 63));
+        }
+        return out;
+    };
+
+    const size = { x: readVarint(), y: readVarint(), z: readVarint() };
+    const anchor = { x: readZigzag(), y: readZigzag(), z: readZigzag() };
+    if (size.x * size.y * size.z > 250000) throw new Error("投影體積超過上限");
+    const palette = [];
+    const paletteCount = readVarint();
+    for (let i = 0; i < paletteCount; i++) {
+        const typeId = readString();
+        let states = {};
+        try { states = JSON.parse(readString()); } catch (e) { states = {}; }
+        palette.push({ typeId, states });
+    }
+    const blocks = [];
+    const blockCount = readVarint();
+    let y = 0, z = 0, x = 0;
+    for (let i = 0; i < blockCount; i++) {
+        y += readZigzag(); z += readZigzag(); x += readZigzag();
+        const entry = palette[readVarint()];
+        if (!entry) throw new Error("代碼損壞");
+        blocks.push({ relX: x, relY: y, relZ: z, typeId: entry.typeId, states: entry.states });
+    }
+    return { size, anchor, blocks };
+}
+// BC-CODEC-END
+
+function openExportCodeForm(player) {
+    const clip = playerClipboards.get(player.id);
+    if (!clip) return player.sendMessage("§c[錯誤] 剪貼簿是空的，請先複製一個區域或匯入代碼！");
+    const serializable = {
+        size: clip.size,
+        anchor: clip.anchor,
+        blocks: clip.blocks.map((block) => ({
+            relX: block.relX, relY: block.relY, relZ: block.relZ,
+            typeId: block.typeId,
+            states: block.permutation ? block.permutation.getAllStates() : (block.states ?? {})
+        }))
+    };
+    const code = encodeClipboardToCode(serializable);
+    const form = new ModalFormData();
+    form.title("匯出投影代碼");
+    form.textField(
+        `共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字。\n全選複製下面整段代碼，存到記事本或傳給自己；到另一個世界用「匯入投影代碼」貼上即可還原投影。`,
+        "BC1....",
+        code
+    );
+    safeShowForm(player, form, () => {});
+    player.sendMessage(`§a[匯出] 投影代碼已產生（${code.length} 字），請在表單裡全選複製。`);
+}
+
+function openImportCodeForm(player) {
+    const form = new ModalFormData();
+    form.title("匯入投影代碼");
+    form.textField("貼上整段 BC1. 開頭的投影代碼", "BC1....");
+    safeShowForm(player, form, (res) => {
+        const code = String(res.formValues[0] ?? "").trim();
+        if (!code) return;
+        try {
+            const decoded = decodeCodeToClipboard(code);
+            const blocks = decoded.blocks.map((block) => {
+                let permutation = null;
+                try {
+                    permutation = BlockPermutation.resolve(block.typeId, block.states);
+                } catch (e) {
+                    try { permutation = BlockPermutation.resolve(block.typeId); } catch (e2) {}
+                }
+                return { ...block, permutation };
+            });
+            playerClipboards.set(player.id, { size: decoded.size, anchor: decoded.anchor, blocks });
+            playerPreviews.delete(player.id);
+            clearHologramEntities(player.id, player);
+            player.sendMessage(`§a[匯入] 成功！共 ${blocks.length} 個方塊（${decoded.size.x}×${decoded.size.y}×${decoded.size.z}）。`);
+            player.sendMessage("§e▶ 拿「選區工具」對目標位置右鍵，即可在這個世界放下投影；或在主選單手動輸入座標。");
+        } catch (error) {
+            player.sendMessage(`§c[匯入失敗] ${error.message ?? error}`);
+        }
+    });
+}
+
 function openMainMenu(player) {
     if (!player) return;
     const sel = playerSelections.get(player.id) || {};
@@ -2214,6 +2487,16 @@ function openMainMenu(player) {
         });
     }
 
+    if (clip) {
+        actions.push({
+            label: "📤 匯出投影代碼（跨世界搬移）",
+            run: () => openExportCodeForm(player)
+        });
+    }
+    actions.push({
+        label: "📥 匯入投影代碼（貼上 BC1. 代碼）",
+        run: () => openImportCodeForm(player)
+    });
     actions.push({
         label: "⚙️ 自訂過濾方塊清單",
         run: () => openFilterMenu(player)
@@ -2372,7 +2655,7 @@ function openRegionBlockIconPicker(player, total, counts, layerCounts, info, que
     const matchingIds = normalizedQuery
         ? blockIds.filter((id) => id.toLowerCase().includes(normalizedQuery))
         : blockIds;
-    const pageSize = 18;
+    const pageSize = 36;
     const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
     const currentPage = Math.max(0, Math.min(page, pageCount - 1));
     const pageIds = matchingIds.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
@@ -2382,16 +2665,13 @@ function openRegionBlockIconPicker(player, total, counts, layerCounts, info, que
     form.body(
         `選區方塊 ${blockIds.length} 種 | 搜尋：${normalizedQuery || "全部"}\n` +
         `結果 ${matchingIds.length} 種 | 第 ${currentPage + 1}/${pageCount} 頁\n` +
-        "點擊圖示可將該方塊加入統計過濾清單。"
+        "只顯示圖示、不顯示文字；點擊圖示可將該方塊加入統計過濾清單，✓ 表示已在過濾清單。想找特定方塊用搜尋。"
     );
     form.button("🔎 搜尋選區方塊");
 
     const actions = [];
     for (const id of pageIds) {
-        form.button(
-            `${id.replace("minecraft:", "")} × ${formatItemAmount(counts[id])}`,
-            getBlockIconPath(id)
-        );
+        form.button(filterList.includes(id) ? "✓" : " ", getBlockIconPath(id));
         actions.push({ type: "block", id });
     }
 
@@ -2560,7 +2840,7 @@ function openBlockFilterPicker(player, query = "", page = 0) {
             const bPriority = filterPriority.has(b) ? filterPriority.get(b) : Number.POSITIVE_INFINITY;
             return aPriority - bPriority || a.localeCompare(b);
         });
-    const pageSize = 18;
+    const pageSize = 36;
     const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
     const currentPage = Math.max(0, Math.min(page, pageCount - 1));
     const pageIds = matchingIds.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
@@ -2570,17 +2850,13 @@ function openBlockFilterPicker(player, query = "", page = 0) {
     form.body(
         `搜尋：${normalizedQuery || "全部方塊"}\n` +
         `結果 ${matchingIds.length} 個 | 第 ${currentPage + 1}/${pageCount} 頁\n` +
-        "點擊方塊即可加入過濾清單；已加入的方塊會標示 ✓。"
+        "只顯示圖示、不顯示文字；點擊圖示即可加入／移出過濾清單，✓ 表示已排除。想找特定方塊用搜尋。"
     );
 
     form.button("🔎 搜尋方塊");
     const actions = [];
     for (const id of pageIds) {
-        const alreadyFiltered = filterList.includes(id);
-        form.button(
-            `${alreadyFiltered ? "✓ " : ""}${id.replace("minecraft:", "")}`,
-            getBlockIconPath(id)
-        );
+        form.button(filterList.includes(id) ? "✓" : " ", getBlockIconPath(id));
         actions.push({ type: "block", id });
     }
 
@@ -2611,12 +2887,14 @@ function openBlockFilterPicker(player, query = "", page = 0) {
         if (!action) return;
         if (action.type === "block") {
             const existingIndex = filterList.indexOf(action.id);
-            if (existingIndex !== -1) filterList.splice(existingIndex, 1);
-            filterList.unshift(action.id);
-            player.sendMessage(existingIndex === -1
-                ? `§a[設定] 已將 ${action.id} 加入過濾清單並移到最上方！`
-                : `§e[設定] 已將 ${action.id} 移到最近使用清單最上方。`);
-            openBlockFilterPicker(player, query, 0);
+            if (existingIndex !== -1) {
+                filterList.splice(existingIndex, 1);
+                player.sendMessage(`§e[設定] 已將 ${action.id} 移出過濾清單，之後會統計它。`);
+            } else {
+                filterList.unshift(action.id);
+                player.sendMessage(`§a[設定] 已將 ${action.id} 加入過濾清單！`);
+            }
+            openBlockFilterPicker(player, query, page);
         } else if (action.type === "page") {
             openBlockFilterPicker(player, query, action.page);
         } else {

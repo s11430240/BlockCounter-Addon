@@ -14,8 +14,9 @@ BlockCounter 是 Minecraft Bedrock Edition 的 Add-On，提供：
 - 結構貼上與上一次貼上／編輯操作的 Undo
 - 背包與選定界伏盒／箱子／木桶等容器的缺料比對
 - 區域清空、填滿與指定方塊替換
+- 投影代碼匯出／匯入：`encodeClipboardToCode()`／`decodeCodeToClipboard()` 將剪貼簿編成 `BC1.` 文字代碼，跨世界貼上還原（Script API 不能讀寫檔案，不用 .mcstructure 檔）
 
-目前版本：`1.1.8`。
+目前版本：`1.2.0`。
 
 ## 2. 技術與環境
 
