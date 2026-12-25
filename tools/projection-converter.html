@@ -22,10 +22,12 @@ button{padding:8px 16px;margin:4px 4px 4px 0;cursor:pointer}
 <textarea id="code" placeholder="轉換出的 BC1. 代碼會出現在這裡；也可以把遊戲匯出的代碼貼進來轉成檔案"></textarea>
 <div>
 <button id="copy">複製代碼</button>
+<button id="chunks">分段複製（每段 800 字）</button>
 <button id="downloadMc">下載 .mcstructure</button>
 <button id="downloadJson">下載 .json</button>
 </div>
 <p id="status"></p>
+<div id="chunkList"></div>
 
 <script>
 // ---------- NBT 讀取 (big/little endian) ----------
@@ -340,6 +342,21 @@ if (typeof document !== "undefined") {
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
     URL.revokeObjectURL(url);
   }
+  $("chunks").addEventListener("click", () => {
+    const code = $("code").value.trim();
+    const list = $("chunkList"); list.innerHTML = "";
+    const count = Math.ceil(code.length / 800);
+    for (let i = 0; i < count; i++) {
+      const btn = document.createElement("button");
+      btn.textContent = `複製第 ${i + 1}/${count} 段`;
+      btn.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(code.slice(i * 800, (i + 1) * 800));
+        $("status").textContent = `已複製第 ${i + 1}/${count} 段，到遊戲匯入依序貼上。`;
+      });
+      list.appendChild(btn);
+    }
+    $("status").textContent = `共 ${count} 段，依序複製貼到遊戲「匯入投影代碼」。`;
+  });
   $("downloadMc").addEventListener("click", () => {
     try {
       const clip = decodeClipboard($("code").value);

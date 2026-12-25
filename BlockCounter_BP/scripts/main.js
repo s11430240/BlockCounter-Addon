@@ -3600,40 +3600,39 @@ function decodeCodeToClipboard(code) {
 }
 // BC-CODEC-END
 
-function openExportCodeForm(player) {
+const BC_CODE_CHUNK_SIZE = 800;
+
+function openExportCodeForm(player, chunkIndex = 0) {
     const clip = playerClipboards.get(player.id);
     if (!clip) return player.sendMessage("§c[錯誤] 剪貼簿是空的，請先複製一個區域或匯入代碼！");
-    const serializable = {
-        size: clip.size,
-        anchor: clip.anchor,
-        blocks: clip.blocks.map((block) => ({
-            relX: block.relX, relY: block.relY, relZ: block.relZ,
-            typeId: block.typeId,
-            states: block.permutation ? block.permutation.getAllStates() : (block.states ?? {})
-        }))
-    };
-    const code = encodeClipboardToCode(serializable);
+    const code = bcClipboardToCode(clip);
+    const chunkCount = Math.ceil(code.length / BC_CODE_CHUNK_SIZE);
+    const current = Math.max(0, Math.min(chunkIndex, chunkCount - 1));
+    const chunk = code.slice(current * BC_CODE_CHUNK_SIZE, (current + 1) * BC_CODE_CHUNK_SIZE);
 
     const form = new ActionFormData();
     form.title("匯出投影代碼");
-    form.body(`共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字。\n` +
-        "遊戲 API 不能直接寫入系統剪貼簿，「一鍵複製」會把代碼傳到你的聊天室，點開聊天紀錄即可複製；也可以顯示代碼表單全選複製。");
-    form.button("📋 一鍵複製（傳到聊天室）");
-    form.button("🔤 顯示代碼（全選複製）");
+    form.body(`共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字，分成 ${chunkCount} 段（每段 ${BC_CODE_CHUNK_SIZE} 字）。\n` +
+        "代碼太長一次複製會被截斷，請一段一段複製，依序貼到另一個世界的「匯入投影代碼」，貼完會自動匯入。也可以用轉換工具存成檔案。");
+    form.button(`🔤 顯示第 ${current + 1}/${chunkCount} 段（全選複製）`);
+    if (current > 0) form.button("⬅️ 上一段");
+    if (current + 1 < chunkCount) form.button("➡️ 下一段");
     form.button("返回主選單");
     safeShowForm(player, form, (res) => {
-        if (res.selection === 0) {
-            const chunkSize = 400;
-            const chunkCount = Math.ceil(code.length / chunkSize);
-            player.sendMessage(`§a[匯出] 投影代碼共 ${chunkCount} 段，依序複製接起來就是完整代碼：`);
-            for (let i = 0; i < chunkCount; i++) {
-                player.sendMessage(code.slice(i * chunkSize, (i + 1) * chunkSize));
-            }
-        } else if (res.selection === 1) {
+        const labels = ["show",
+            ...(current > 0 ? ["prev"] : []),
+            ...(current + 1 < chunkCount ? ["next"] : []),
+            "back"];
+        const action = labels[res.selection];
+        if (action === "show") {
             const codeForm = new ModalFormData();
-            codeForm.title("匯出投影代碼");
-            codeForm.textField("全選複製下面整段代碼，存到記事本或傳給自己；到另一個世界用「匯入投影代碼」貼上即可還原投影。", "BC1....", code);
-            safeShowForm(player, codeForm, () => {});
+            codeForm.title(`投影代碼 第 ${current + 1}/${chunkCount} 段`);
+            codeForm.textField(`全選複製這一段（${chunk.length} 字），到另一個世界依序貼上。`, "", chunk);
+            safeShowForm(player, codeForm, () => openExportCodeForm(player, current));
+        } else if (action === "prev") {
+            openExportCodeForm(player, current - 1);
+        } else if (action === "next") {
+            openExportCodeForm(player, current + 1);
         } else {
             openMainMenu(player);
         }
