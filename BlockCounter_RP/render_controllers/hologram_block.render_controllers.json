@@ -585,7 +585,9 @@
             "Texture.tex_577",
             "Texture.tex_578",
             "Texture.tex_579",
-            "Texture.tex_580"
+            "Texture.tex_580",
+            "Texture.tex_581",
+            "Texture.tex_582"
           ]
         }
       },
@@ -634,6 +636,15 @@
           "lantern": "query.property('custom:shape_index') == 19",
           "plant_cross": "query.property('custom:shape_index') == 20",
           "scaffolding": "query.property('custom:shape_index') == 21"
+        },
+        {
+          "wall_sign": "query.property('custom:shape_index') == 22"
+        },
+        {
+          "wall_torch": "query.property('custom:shape_index') == 23"
+        },
+        {
+          "pressure_plate": "query.property('custom:shape_index') == 24"
         }
       ],
       "textures": [
@@ -1224,7 +1235,9 @@
             "Texture.tex_577",
             "Texture.tex_578",
             "Texture.tex_579",
-            "Texture.tex_580"
+            "Texture.tex_580",
+            "Texture.tex_581",
+            "Texture.tex_582"
           ]
         }
       },
@@ -1249,6 +1262,15 @@
         },
         {
           "face_west": "query.property('custom:multi_face') == 1"
+        },
+        {
+          "wall_sign": "query.property('custom:shape_index') == 22"
+        },
+        {
+          "wall_torch": "query.property('custom:shape_index') == 23"
+        },
+        {
+          "pressure_plate": "query.property('custom:shape_index') == 24"
         }
       ],
       "textures": [
@@ -1839,7 +1861,9 @@
             "Texture.tex_577",
             "Texture.tex_578",
             "Texture.tex_579",
-            "Texture.tex_580"
+            "Texture.tex_580",
+            "Texture.tex_581",
+            "Texture.tex_582"
           ]
         }
       },
@@ -1855,6 +1879,15 @@
         },
         {
           "face_up": "query.property('custom:multi_face') == 1"
+        },
+        {
+          "wall_sign": "query.property('custom:shape_index') == 22"
+        },
+        {
+          "wall_torch": "query.property('custom:shape_index') == 23"
+        },
+        {
+          "pressure_plate": "query.property('custom:shape_index') == 24"
         }
       ],
       "textures": [
@@ -2445,7 +2478,9 @@
             "Texture.tex_577",
             "Texture.tex_578",
             "Texture.tex_579",
-            "Texture.tex_580"
+            "Texture.tex_580",
+            "Texture.tex_581",
+            "Texture.tex_582"
           ]
         }
       },
@@ -2461,6 +2496,15 @@
         },
         {
           "face_down": "query.property('custom:multi_face') == 1"
+        },
+        {
+          "wall_sign": "query.property('custom:shape_index') == 22"
+        },
+        {
+          "wall_torch": "query.property('custom:shape_index') == 23"
+        },
+        {
+          "pressure_plate": "query.property('custom:shape_index') == 24"
         }
       ],
       "textures": [

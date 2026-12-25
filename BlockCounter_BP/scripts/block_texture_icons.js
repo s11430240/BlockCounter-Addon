@@ -580,5 +580,7 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/coral_plant_pink_dead",
     "textures/blocks/coral_plant_purple_dead",
     "textures/blocks/coral_plant_red_dead",
-    "textures/blocks/coral_plant_yellow_dead"
+    "textures/blocks/coral_plant_yellow_dead",
+    "textures/blocks/lantern",
+    "textures/blocks/soul_lantern"
 ]);

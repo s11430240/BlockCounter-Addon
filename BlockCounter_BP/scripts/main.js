@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.5";
+const BLOCKCOUNTER_VERSION = "1.4.6";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -640,7 +640,9 @@ const BLOCK_TEXTURE_TABLE = [
     [577, ["minecraft:dead_brain_coral"]],
     [578, ["minecraft:dead_bubble_coral"]],
     [579, ["minecraft:dead_fire_coral"]],
-    [580, ["minecraft:dead_horn_coral"]]
+    [580, ["minecraft:dead_horn_coral"]],
+    [581, ["minecraft:lantern", "minecraft:copper_lantern"]],
+    [582, ["minecraft:soul_lantern"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -1847,7 +1849,10 @@ const HOLOGRAM_SHAPE = {
     FENCE_GATE: 18,
     LANTERN: 19,
     PLANT: 20,
-    SCAFFOLDING: 21
+    SCAFFOLDING: 21,
+    WALL_SIGN: 22,
+    WALL_TORCH: 23,
+    PRESSURE_PLATE: 24
 };
 
 const HOLOGRAM_DIRECTION_YAW = { south: 0, west: 90, north: 180, east: 270 };
@@ -1858,7 +1863,7 @@ const CROSS_SHAPE_BLOCK_IDS = new Set([
     "minecraft:allium", "minecraft:azure_bluet", "minecraft:red_tulip", "minecraft:orange_tulip",
     "minecraft:white_tulip", "minecraft:pink_tulip", "minecraft:oxeye_daisy", "minecraft:cornflower",
     "minecraft:lily_of_the_valley", "minecraft:wither_rose", "minecraft:torchflower",
-    "minecraft:red_mushroom", "minecraft:brown_mushroom", "minecraft:crimson_fungus",
+    "minecraft:red_mushroom", "minecraft:brown_mushroom", "minecraft:azalea", "minecraft:flowering_azalea", "minecraft:crimson_fungus",
     "minecraft:warped_fungus", "minecraft:crimson_roots", "minecraft:warped_roots"
 ]);
 
@@ -1893,11 +1898,13 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
     } else if (typeId.endsWith("_pane") || typeId === "minecraft:iron_bars") {
         shapeIndex = HOLOGRAM_SHAPE.PANE;
     } else if (
-        typeId.endsWith("_carpet") || typeId.endsWith("_pressure_plate") ||
+        typeId.endsWith("_carpet") ||
         typeId === "minecraft:snow_layer" || typeId === "minecraft:redstone_wire" ||
         typeId === "minecraft:tripwire"
     ) {
         shapeIndex = HOLOGRAM_SHAPE.THIN_SURFACE;
+    } else if (typeId.endsWith("_pressure_plate")) {
+        shapeIndex = HOLOGRAM_SHAPE.PRESSURE_PLATE;
     } else if (typeId.endsWith("_door")) {
         shapeIndex = HOLOGRAM_SHAPE.DOOR;
     } else if (typeId.endsWith("_trapdoor")) {
@@ -1905,10 +1912,14 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
             isTopHalf() ? HOLOGRAM_SHAPE.TRAPDOOR_TOP : HOLOGRAM_SHAPE.TRAPDOOR_BOTTOM;
     } else if (typeId.endsWith("_button") || typeId === "minecraft:lever") {
         shapeIndex = HOLOGRAM_SHAPE.BUTTON;
+    } else if (typeId.includes("wall_torch")) {
+        shapeIndex = HOLOGRAM_SHAPE.WALL_TORCH;
     } else if (typeId.endsWith("_torch") || typeId === "minecraft:torch" || typeId === "minecraft:end_rod") {
         shapeIndex = HOLOGRAM_SHAPE.TORCH;
     } else if (typeId.endsWith("_rail") || typeId === "minecraft:rail") {
         shapeIndex = HOLOGRAM_SHAPE.RAIL;
+    } else if (typeId.endsWith("_wall_sign")) {
+        shapeIndex = HOLOGRAM_SHAPE.WALL_SIGN;
     } else if (typeId.endsWith("_sign") || typeId.endsWith("_hanging_sign")) {
         shapeIndex = HOLOGRAM_SHAPE.SIGN;
     } else if (typeId === "minecraft:chain") {
@@ -1940,7 +1951,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
     const rotatesWithFacing = [
         HOLOGRAM_SHAPE.STAIRS_BOTTOM, HOLOGRAM_SHAPE.STAIRS_TOP,
         HOLOGRAM_SHAPE.FENCE_GATE, HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.BUTTON,
-        HOLOGRAM_SHAPE.TORCH, HOLOGRAM_SHAPE.RAIL, HOLOGRAM_SHAPE.SIGN
+        HOLOGRAM_SHAPE.TORCH, HOLOGRAM_SHAPE.WALL_TORCH, HOLOGRAM_SHAPE.RAIL, HOLOGRAM_SHAPE.SIGN, HOLOGRAM_SHAPE.WALL_SIGN
     ].includes(shapeIndex);
 
     // 連接方向以「複製來源座標」為準算好，再依投影旋轉角度轉到世界方向。
@@ -2267,8 +2278,6 @@ const BLOCK_FALLBACK_MAP = {
     "minecraft:cake": "minecraft:white_wool",
     "minecraft:anvil": "minecraft:iron_block",
     "minecraft:end_rod": "minecraft:quartz_block",
-    "minecraft:lantern": "minecraft:iron_block",
-    "minecraft:soul_lantern": "minecraft:iron_block",
     "minecraft:chain": "minecraft:iron_block",
     "minecraft:light_weighted_pressure_plate": "minecraft:gold_block",
     "minecraft:heavy_weighted_pressure_plate": "minecraft:iron_block",
@@ -4162,12 +4171,16 @@ function openMainMenu(player) {
         label: "投影存檔庫",
         run: () => openProjectionLibrary(player)
     });
-    if (world.getDynamicProperty("bc:import:count")) {
+    {
         actions.push({
             label: "載入匯入包投影（一次匯入）",
             run: () => {
                 try {
                     const chunks = world.getDynamicProperty("bc:import:count");
+                    if (!chunks) {
+                        player.sendMessage("[匯入包] 還沒偵測到匯入包。步驟：1) 用轉換工具下載 .mcpack 2) 雙擊匯入遊戲 3) 編輯世界、在行為包啟用「BlockCounter 投影匯入包」4) 進世界再按這個按鈕。");
+                        return;
+                    }
                     let code = "";
                     for (let i = 0; i < chunks; i++) code += world.getDynamicProperty(`bc:import:${i}`) ?? "";
                     const { blocks, size } = bcApplyImportedCode(player, code);
