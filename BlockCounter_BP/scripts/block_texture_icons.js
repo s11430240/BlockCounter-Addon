@@ -261,7 +261,7 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/hopper_top",
     "textures/blocks/sandstone_normal",
     "textures/blocks/red_sandstone_normal",
-    "textures/blocks/prismarine_rough",
+    "textures/blocks/prismarine_bricks",
     "textures/blocks/red_nether_brick",
     "textures/blocks/blackstone",
     "textures/blocks/polished_blackstone_bricks",
@@ -554,7 +554,7 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/cave_vines_head",
     "textures/blocks/mangrove_propagule",
     "textures/blocks/sweet_berry_bush_stage2",
-    "textures/blocks/azalea_leaves",
+    "textures/blocks/azalea_plant",
     "textures/blocks/glow_lichen",
     "textures/blocks/hanging_roots",
     "textures/blocks/spore_blossom",
@@ -582,5 +582,9 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/coral_plant_red_dead",
     "textures/blocks/coral_plant_yellow_dead",
     "textures/items/lantern",
-    "textures/items/soul_lantern"
+    "textures/items/soul_lantern",
+    "textures/blocks/snow_bricks",
+    "textures/blocks/campfire_log_lit",
+    "textures/blocks/soul_campfire_log_lit",
+    "textures/blocks/oak_shelf"
 ]);

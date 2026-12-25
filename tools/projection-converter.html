@@ -384,6 +384,7 @@ function writeImport() {
   try {
     world.setDynamicProperty("bc:import:count", chunks.length);
     chunks.forEach((chunk, i) => world.setDynamicProperty("bc:import:" + i, chunk));
+    world.sendMessage("[匯入包] 投影代碼已寫入，請開 BlockCounter 主選單按「載入匯入包投影」。");
   } catch (e) { console.warn("[BlockCounter匯入包] " + e); }
 }
 system.run(writeImport);

@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.8";
+const BLOCKCOUNTER_VERSION = "1.4.9";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -642,7 +642,11 @@ const BLOCK_TEXTURE_TABLE = [
     [579, ["minecraft:dead_fire_coral"]],
     [580, ["minecraft:dead_horn_coral"]],
     [581, ["minecraft:lantern", "minecraft:copper_lantern"]],
-    [582, ["minecraft:soul_lantern"]]
+    [582, ["minecraft:soul_lantern"]],
+    [583, ["minecraft:snow_bricks", "minecraft:snow_brick_stairs", "minecraft:snow_brick_slab", "minecraft:snow_brick_wall"]],
+    [584, ["minecraft:campfire"]],
+    [585, ["minecraft:soul_campfire"]],
+    [586, ["minecraft:oak_shelf"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -1853,7 +1857,8 @@ const HOLOGRAM_SHAPE = {
     WALL_SIGN: 22,
     WALL_TORCH: 23,
     PRESSURE_PLATE: 24,
-    BUSH: 25
+    BUSH: 25,
+    CHEST: 26
 };
 
 const HOLOGRAM_DIRECTION_YAW = { south: 0, west: 90, north: 180, east: 270 };
@@ -1893,7 +1898,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
     } else if (typeId.endsWith("_wall")) {
         shapeIndex = HOLOGRAM_SHAPE.WALL;
     } else if (typeId.endsWith("_fence_gate")) {
-        shapeIndex = HOLOGRAM_SHAPE.WALL;
+        shapeIndex = HOLOGRAM_SHAPE.FENCE_GATE;
     } else if (typeId.endsWith("_fence")) {
         shapeIndex = HOLOGRAM_SHAPE.FENCE;
     } else if (typeId.endsWith("_pane") || typeId === "minecraft:iron_bars") {
@@ -1928,6 +1933,8 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.CHAIN;
     } else if (typeId === "minecraft:lantern" || typeId === "minecraft:soul_lantern") {
         shapeIndex = HOLOGRAM_SHAPE.LANTERN;
+    } else if (["minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest"].includes(typeId)) {
+        shapeIndex = HOLOGRAM_SHAPE.CHEST;
     } else if (typeId === "minecraft:azalea" || typeId === "minecraft:flowering_azalea") {
         shapeIndex = HOLOGRAM_SHAPE.BUSH;
     } else if (CROSS_SHAPE_BLOCK_IDS.has(typeId) || typeId.endsWith("_sapling") || typeId.endsWith("_flower")) {
@@ -1985,7 +1992,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
 
     let finalYaw = rotatesWithFacing
         ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0;
-    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN].includes(shapeIndex)) {
+    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.FENCE_GATE].includes(shapeIndex)) {
         // cardinal_direction 是鉸鏈軸方向，門板平面與它平行，所以要再轉 90 度。
         finalYaw = (finalYaw + 90) % 360;
     }
@@ -2452,6 +2459,7 @@ function resolveNonFullBlockAlias(typeId) {
         [/copper_bars$/, "minecraft:iron_bars"],
         [/copper_chain$/, "minecraft:chain"],
         [/copper_lantern$/, "minecraft:lantern"],
+        [/_shelf$/, "minecraft:oak_shelf"],
         [/copper_chest$/, "minecraft:chest"],
         [/copper_golem_statue$/, "minecraft:copper_block"],
         [/lightning_rod$/, "minecraft:lightning_rod"],

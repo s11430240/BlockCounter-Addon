@@ -587,7 +587,11 @@
             "Texture.tex_579",
             "Texture.tex_580",
             "Texture.tex_581",
-            "Texture.tex_582"
+            "Texture.tex_582",
+            "Texture.tex_583",
+            "Texture.tex_584",
+            "Texture.tex_585",
+            "Texture.tex_586"
           ]
         }
       },
@@ -648,6 +652,9 @@
         },
         {
           "bush": "query.property('custom:shape_index') == 25"
+        },
+        {
+          "chest": "query.property('custom:shape_index') == 26"
         }
       ],
       "textures": [
@@ -1240,7 +1247,11 @@
             "Texture.tex_579",
             "Texture.tex_580",
             "Texture.tex_581",
-            "Texture.tex_582"
+            "Texture.tex_582",
+            "Texture.tex_583",
+            "Texture.tex_584",
+            "Texture.tex_585",
+            "Texture.tex_586"
           ]
         }
       },
@@ -1277,6 +1288,9 @@
         },
         {
           "bush": "query.property('custom:shape_index') == 25"
+        },
+        {
+          "chest": "query.property('custom:shape_index') == 26"
         }
       ],
       "textures": [
@@ -1869,7 +1883,11 @@
             "Texture.tex_579",
             "Texture.tex_580",
             "Texture.tex_581",
-            "Texture.tex_582"
+            "Texture.tex_582",
+            "Texture.tex_583",
+            "Texture.tex_584",
+            "Texture.tex_585",
+            "Texture.tex_586"
           ]
         }
       },
@@ -1897,6 +1915,9 @@
         },
         {
           "bush": "query.property('custom:shape_index') == 25"
+        },
+        {
+          "chest": "query.property('custom:shape_index') == 26"
         }
       ],
       "textures": [
@@ -2489,7 +2510,11 @@
             "Texture.tex_579",
             "Texture.tex_580",
             "Texture.tex_581",
-            "Texture.tex_582"
+            "Texture.tex_582",
+            "Texture.tex_583",
+            "Texture.tex_584",
+            "Texture.tex_585",
+            "Texture.tex_586"
           ]
         }
       },
@@ -2517,6 +2542,9 @@
         },
         {
           "bush": "query.property('custom:shape_index') == 25"
+        },
+        {
+          "chest": "query.property('custom:shape_index') == 26"
         }
       ],
       "textures": [

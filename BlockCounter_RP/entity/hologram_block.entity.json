@@ -268,7 +268,7 @@
         "tex_258": "textures/blocks/hopper_top",
         "tex_259": "textures/blocks/sandstone_normal",
         "tex_260": "textures/blocks/red_sandstone_normal",
-        "tex_261": "textures/blocks/prismarine_rough",
+        "tex_261": "textures/blocks/prismarine_bricks",
         "tex_262": "textures/blocks/red_nether_brick",
         "tex_263": "textures/blocks/blackstone",
         "tex_264": "textures/blocks/polished_blackstone_bricks",
@@ -561,7 +561,7 @@
         "tex_551": "textures/blocks/cave_vines_head",
         "tex_552": "textures/blocks/mangrove_propagule",
         "tex_553": "textures/blocks/sweet_berry_bush_stage2",
-        "tex_554": "textures/blocks/azalea_leaves",
+        "tex_554": "textures/blocks/azalea_plant",
         "tex_555": "textures/blocks/glow_lichen",
         "tex_556": "textures/blocks/hanging_roots",
         "tex_557": "textures/blocks/spore_blossom",
@@ -589,7 +589,11 @@
         "tex_579": "textures/blocks/coral_plant_red_dead",
         "tex_580": "textures/blocks/coral_plant_yellow_dead",
         "tex_581": "textures/items/lantern",
-        "tex_582": "textures/items/soul_lantern"
+        "tex_582": "textures/items/soul_lantern",
+        "tex_583": "textures/blocks/snow_bricks",
+        "tex_584": "textures/blocks/campfire_log_lit",
+        "tex_585": "textures/blocks/soul_campfire_log_lit",
+        "tex_586": "textures/blocks/oak_shelf"
       },
       "geometry": {
         "default": "geometry.hologram_cube"
