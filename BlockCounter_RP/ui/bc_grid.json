@@ -112,8 +112,8 @@
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
-                  -210,
-                  -30
+                  -130,
+                  -22
                 ],
                 "layer": 2,
                 "controls": [
@@ -671,8 +671,8 @@
                 "anchor_from": "top_left",
                 "anchor_to": "top_left",
                 "offset": [
-                  -210,
-                  102
+                  -130,
+                  110
                 ],
                 "layer": 2,
                 "controls": [

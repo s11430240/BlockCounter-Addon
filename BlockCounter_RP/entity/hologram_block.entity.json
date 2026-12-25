@@ -569,7 +569,15 @@
         "tex_559": "textures/blocks/small_dripleaf_top",
         "tex_560": "textures/blocks/pitcher_plant_top",
         "tex_561": "textures/blocks/torchflower",
-        "tex_562": "textures/blocks/pink_petals"
+        "tex_562": "textures/blocks/pink_petals",
+        "tex_563": "textures/blocks/cinnabar",
+        "tex_564": "textures/blocks/polished_cinnabar",
+        "tex_565": "textures/blocks/cinnabar_bricks",
+        "tex_566": "textures/blocks/chiseled_cinnabar",
+        "tex_567": "textures/blocks/sulfur",
+        "tex_568": "textures/blocks/polished_sulfur",
+        "tex_569": "textures/blocks/sulfur_bricks",
+        "tex_570": "textures/blocks/chiseled_sulfur"
       },
       "geometry": {
         "default": "geometry.hologram_cube"

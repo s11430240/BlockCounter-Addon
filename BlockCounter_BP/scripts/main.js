@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.2";
+const BLOCKCOUNTER_VERSION = "1.4.3";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -622,7 +622,15 @@ const BLOCK_TEXTURE_TABLE = [
     [559, ["minecraft:small_dripleaf"]],
     [560, ["minecraft:pitcher_crop", "minecraft:pitcher_plant"]],
     [561, ["minecraft:torchflower_crop"]],
-    [562, ["minecraft:pink_petals"]]
+    [562, ["minecraft:pink_petals"]],
+    [563, ["minecraft:cinnabar"]],
+    [564, ["minecraft:polished_cinnabar"]],
+    [565, ["minecraft:cinnabar_bricks"]],
+    [566, ["minecraft:chiseled_cinnabar"]],
+    [567, ["minecraft:sulfur"]],
+    [568, ["minecraft:polished_sulfur"]],
+    [569, ["minecraft:sulfur_bricks"]],
+    [570, ["minecraft:chiseled_sulfur"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
