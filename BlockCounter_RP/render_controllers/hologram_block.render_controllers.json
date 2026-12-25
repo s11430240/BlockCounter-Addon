@@ -645,6 +645,9 @@
         },
         {
           "pressure_plate": "query.property('custom:shape_index') == 24"
+        },
+        {
+          "bush": "query.property('custom:shape_index') == 25"
         }
       ],
       "textures": [
@@ -1271,6 +1274,9 @@
         },
         {
           "pressure_plate": "query.property('custom:shape_index') == 24"
+        },
+        {
+          "bush": "query.property('custom:shape_index') == 25"
         }
       ],
       "textures": [
@@ -1888,6 +1894,9 @@
         },
         {
           "pressure_plate": "query.property('custom:shape_index') == 24"
+        },
+        {
+          "bush": "query.property('custom:shape_index') == 25"
         }
       ],
       "textures": [
@@ -2505,6 +2514,9 @@
         },
         {
           "pressure_plate": "query.property('custom:shape_index') == 24"
+        },
+        {
+          "bush": "query.property('custom:shape_index') == 25"
         }
       ],
       "textures": [

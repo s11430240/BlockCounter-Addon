@@ -588,8 +588,8 @@
         "tex_578": "textures/blocks/coral_plant_purple_dead",
         "tex_579": "textures/blocks/coral_plant_red_dead",
         "tex_580": "textures/blocks/coral_plant_yellow_dead",
-        "tex_581": "textures/blocks/lantern",
-        "tex_582": "textures/blocks/soul_lantern"
+        "tex_581": "textures/items/lantern",
+        "tex_582": "textures/items/soul_lantern"
       },
       "geometry": {
         "default": "geometry.hologram_cube"

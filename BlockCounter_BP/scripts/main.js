@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.6";
+const BLOCKCOUNTER_VERSION = "1.4.7";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -1852,7 +1852,8 @@ const HOLOGRAM_SHAPE = {
     SCAFFOLDING: 21,
     WALL_SIGN: 22,
     WALL_TORCH: 23,
-    PRESSURE_PLATE: 24
+    PRESSURE_PLATE: 24,
+    BUSH: 25
 };
 
 const HOLOGRAM_DIRECTION_YAW = { south: 0, west: 90, north: 180, east: 270 };
@@ -1863,7 +1864,7 @@ const CROSS_SHAPE_BLOCK_IDS = new Set([
     "minecraft:allium", "minecraft:azure_bluet", "minecraft:red_tulip", "minecraft:orange_tulip",
     "minecraft:white_tulip", "minecraft:pink_tulip", "minecraft:oxeye_daisy", "minecraft:cornflower",
     "minecraft:lily_of_the_valley", "minecraft:wither_rose", "minecraft:torchflower",
-    "minecraft:red_mushroom", "minecraft:brown_mushroom", "minecraft:azalea", "minecraft:flowering_azalea", "minecraft:crimson_fungus",
+    "minecraft:red_mushroom", "minecraft:brown_mushroom", "minecraft:crimson_fungus",
     "minecraft:warped_fungus", "minecraft:crimson_roots", "minecraft:warped_roots"
 ]);
 
@@ -1912,7 +1913,8 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
             isTopHalf() ? HOLOGRAM_SHAPE.TRAPDOOR_TOP : HOLOGRAM_SHAPE.TRAPDOOR_BOTTOM;
     } else if (typeId.endsWith("_button") || typeId === "minecraft:lever") {
         shapeIndex = HOLOGRAM_SHAPE.BUTTON;
-    } else if (typeId.includes("wall_torch")) {
+    } else if (typeId.includes("wall_torch") ||
+        ["north", "south", "east", "west"].includes(stateValue("torch_facing_direction"))) {
         shapeIndex = HOLOGRAM_SHAPE.WALL_TORCH;
     } else if (typeId.endsWith("_torch") || typeId === "minecraft:torch" || typeId === "minecraft:end_rod") {
         shapeIndex = HOLOGRAM_SHAPE.TORCH;
@@ -1926,6 +1928,8 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.CHAIN;
     } else if (typeId === "minecraft:lantern" || typeId === "minecraft:soul_lantern") {
         shapeIndex = HOLOGRAM_SHAPE.LANTERN;
+    } else if (typeId === "minecraft:azalea" || typeId === "minecraft:flowering_azalea") {
+        shapeIndex = HOLOGRAM_SHAPE.BUSH;
     } else if (CROSS_SHAPE_BLOCK_IDS.has(typeId) || typeId.endsWith("_sapling") || typeId.endsWith("_flower")) {
         shapeIndex = HOLOGRAM_SHAPE.PLANT;
     }
@@ -1981,8 +1985,15 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
 
     let finalYaw = rotatesWithFacing
         ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0;
-    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.FENCE_GATE].includes(shapeIndex)) {
+    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN].includes(shapeIndex)) {
         // cardinal_direction 是鉸鏈軸方向，門板平面與它平行，所以要再轉 90 度。
+        finalYaw = (finalYaw + 90) % 360;
+    }
+    if ([HOLOGRAM_SHAPE.BUTTON, HOLOGRAM_SHAPE.WALL_SIGN, HOLOGRAM_SHAPE.WALL_TORCH].includes(shapeIndex)) {
+        // facing 是朝外方向，幾何面板在北緣，要轉 180 度才貼到正確牆面。
+        finalYaw = (finalYaw + 180) % 360;
+    }
+    if (shapeIndex === HOLOGRAM_SHAPE.FENCE_GATE && isEnabled(stateValue("open_bit", "open"))) {
         finalYaw = (finalYaw + 90) % 360;
     }
     if (shapeIndex === HOLOGRAM_SHAPE.DOOR && isEnabled(stateValue("open_bit", "open"))) {
