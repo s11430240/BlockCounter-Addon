@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.4";
+const BLOCKCOUNTER_VERSION = "1.4.5";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -630,7 +630,17 @@ const BLOCK_TEXTURE_TABLE = [
     [567, ["minecraft:sulfur"]],
     [568, ["minecraft:polished_sulfur"]],
     [569, ["minecraft:sulfur_bricks_bc"]],
-    [570, ["minecraft:chiseled_sulfur"]]
+    [570, ["minecraft:chiseled_sulfur"]],
+    [571, ["minecraft:tube_coral"]],
+    [572, ["minecraft:brain_coral"]],
+    [573, ["minecraft:bubble_coral"]],
+    [574, ["minecraft:fire_coral"]],
+    [575, ["minecraft:horn_coral"]],
+    [576, ["minecraft:dead_tube_coral"]],
+    [577, ["minecraft:dead_brain_coral"]],
+    [578, ["minecraft:dead_bubble_coral"]],
+    [579, ["minecraft:dead_fire_coral"]],
+    [580, ["minecraft:dead_horn_coral"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -1800,7 +1810,13 @@ const BLOCK_ICON_OVERRIDES = {
     "minecraft:barrier": "textures/blocks/bedrock",
     "minecraft:structure_void": "textures/blocks/bedrock",
     "minecraft:fire": "textures/items/flint_and_steel",
-    "minecraft:soul_fire": "textures/items/flint_and_steel"
+    "minecraft:soul_fire": "textures/items/flint_and_steel",
+    "minecraft:jungle_leaves": "textures/blocks/leaves_jungle_opaque",
+    "minecraft:oak_leaves": "textures/blocks/leaves_oak_opaque",
+    "minecraft:spruce_leaves": "textures/blocks/leaves_spruce_opaque",
+    "minecraft:birch_leaves": "textures/blocks/leaves_birch_opaque",
+    "minecraft:acacia_leaves": "textures/blocks/leaves_acacia_opaque",
+    "minecraft:dark_oak_leaves": "textures/blocks/leaves_big_oak_opaque"
 };
 
 function getBlockIconPath(typeId, permutation) {
@@ -4596,7 +4612,7 @@ function showLayerResult(player, layerCounts, info) {
 
         body += `§e[Y = ${y}]§r\n`;
         for (const [type, num] of items) {
-            body += ` ├ ${type.replace("minecraft:", "")}: ${num} 個\n`;
+            body += ` ├ ${getBlockDisplayName(type)}: ${num} 個\n`;
         }
         body += "\n";
     }

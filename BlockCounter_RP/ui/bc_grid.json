@@ -1135,7 +1135,7 @@
           "anchor_to": "top_left",
           "offset": [
             4,
-            0
+            1
           ],
           "bindings": [
             {
@@ -1172,8 +1172,8 @@
           "anchor_from": "top_left",
           "anchor_to": "top_left",
           "offset": [
-            10,
-            7
+            9,
+            8
           ],
           "size": [
             14,

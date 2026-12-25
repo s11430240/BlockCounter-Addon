@@ -560,7 +560,7 @@
         "tex_550": "textures/blocks/scaffolding_bottom",
         "tex_551": "textures/blocks/cave_vines_head",
         "tex_552": "textures/blocks/mangrove_propagule",
-        "tex_553": "textures/blocks/sweet_berry_bush_2",
+        "tex_553": "textures/blocks/sweet_berry_bush_stage2",
         "tex_554": "textures/blocks/azalea_plant",
         "tex_555": "textures/blocks/glow_lichen",
         "tex_556": "textures/blocks/hanging_roots",
@@ -577,7 +577,17 @@
         "tex_567": "textures/blocks/sulfur",
         "tex_568": "textures/blocks/polished_sulfur",
         "tex_569": "textures/blocks/sulfur_bricks",
-        "tex_570": "textures/blocks/chiseled_sulfur"
+        "tex_570": "textures/blocks/chiseled_sulfur",
+        "tex_571": "textures/blocks/coral_plant_blue",
+        "tex_572": "textures/blocks/coral_plant_pink",
+        "tex_573": "textures/blocks/coral_plant_purple",
+        "tex_574": "textures/blocks/coral_plant_red",
+        "tex_575": "textures/blocks/coral_plant_yellow",
+        "tex_576": "textures/blocks/coral_plant_blue_dead",
+        "tex_577": "textures/blocks/coral_plant_pink_dead",
+        "tex_578": "textures/blocks/coral_plant_purple_dead",
+        "tex_579": "textures/blocks/coral_plant_red_dead",
+        "tex_580": "textures/blocks/coral_plant_yellow_dead"
       },
       "geometry": {
         "default": "geometry.hologram_cube"

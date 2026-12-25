@@ -553,7 +553,7 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/scaffolding_bottom",
     "textures/blocks/cave_vines_head",
     "textures/blocks/mangrove_propagule",
-    "textures/blocks/sweet_berry_bush_2",
+    "textures/blocks/sweet_berry_bush_stage2",
     "textures/blocks/azalea_plant",
     "textures/blocks/glow_lichen",
     "textures/blocks/hanging_roots",
@@ -570,5 +570,15 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/sulfur",
     "textures/blocks/polished_sulfur",
     "textures/blocks/sulfur_bricks",
-    "textures/blocks/chiseled_sulfur"
+    "textures/blocks/chiseled_sulfur",
+    "textures/blocks/coral_plant_blue",
+    "textures/blocks/coral_plant_pink",
+    "textures/blocks/coral_plant_purple",
+    "textures/blocks/coral_plant_red",
+    "textures/blocks/coral_plant_yellow",
+    "textures/blocks/coral_plant_blue_dead",
+    "textures/blocks/coral_plant_pink_dead",
+    "textures/blocks/coral_plant_purple_dead",
+    "textures/blocks/coral_plant_red_dead",
+    "textures/blocks/coral_plant_yellow_dead"
 ]);
