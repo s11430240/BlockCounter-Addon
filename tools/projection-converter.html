@@ -15,7 +15,7 @@ button{padding:8px 16px;margin:4px 4px 4px 0;cursor:pointer}
 <h1>BlockCounter 投影檔轉換工具</h1>
 <p>不用動世界資料夾：把地圖繪生成器或其他工具產出的檔案轉成投影代碼，貼回遊戲「匯入投影代碼」即可。
 支援 <b>.mcstructure</b>、<b>.litematic</b>、<b>.nbt</b>（Java 結構檔）、<b>.schem</b>（Sponge）。
-也可以把遊戲匯出的代碼轉回 .mcstructure 檔保存。</p>
+代碼太長貼不進遊戲時（文字欄上限 100 字），用「下載匯入包」產生 .mcpack，匯入遊戲啟用後在主選單一次載入。也可以把遊戲匯出的代碼轉回 .mcstructure 檔保存。</p>
 
 <div class="drop" id="drop">把檔案拖到這裡，或 <input type="file" id="file"></div>
 <p id="info"></p>
@@ -25,6 +25,7 @@ button{padding:8px 16px;margin:4px 4px 4px 0;cursor:pointer}
 <button id="chunks">分段複製（每段 800 字）</button>
 <button id="downloadMc">下載 .mcstructure</button>
 <button id="downloadJson">下載 .json</button>
+<button id="downloadPack">下載匯入包 .mcpack（遊戲一次匯入）</button>
 </div>
 <p id="status"></p>
 <div id="chunkList"></div>
@@ -305,9 +306,88 @@ function writeMcstructure(clip) {
   return out;
 }
 
+// ---------- 匯入包 .mcpack (zip store + CRC32) ----------
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let crc = -1;
+  for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]) & 0xff];
+  return (crc ^ -1) >>> 0;
+}
+function makeZip(files) {
+  const encoder = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const nameBytes = encoder.encode(name);
+    const data = typeof content === "string" ? encoder.encode(content) : content;
+    const crc = crc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true);
+    cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+    cen.setUint32(16, crc, true);
+    cen.setUint32(20, data.length, true);
+    cen.setUint32(24, data.length, true);
+    cen.setUint16(28, nameBytes.length, true);
+    cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const centralSize = central.reduce((sum, c) => sum + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, Object.keys(files).length, true);
+  end.setUint16(10, Object.keys(files).length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  const all = [...chunks, ...central, new Uint8Array(end.buffer)];
+  const total = all.reduce((sum, c) => sum + c.length, 0);
+  const out = new Uint8Array(total); let pos = 0;
+  for (const c of all) { out.set(c, pos); pos += c.length; }
+  return out;
+}
+function makeImportPack(code) {
+  const chunks = [];
+  for (let i = 0; i < code.length; i += 8000) chunks.push(code.slice(i, i + 8000));
+  const uuid = () => crypto.randomUUID ? crypto.randomUUID() :
+    "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  const manifest = {
+    format_version: 2,
+    header: { name: "BlockCounter 投影匯入包", description: "啟用後在 BlockCounter 主選單載入投影",
+      uuid: uuid(), version: [1, 0, 0], min_engine_version: [1, 21, 70] },
+    modules: [{ type: "script", language: "javascript", uuid: uuid(), version: [1, 0, 0], entry: "scripts/main.js" }],
+    dependencies: [{ module_name: "@minecraft/server", version: "1.17.0" }]
+  };
+  const script = `import { world, system } from "@minecraft/server";
+const chunks = ${JSON.stringify(chunks)};
+system.run(() => {
+  world.setDynamicProperty("bc:import:count", chunks.length);
+  chunks.forEach((chunk, i) => world.setDynamicProperty("bc:import:" + i, chunk));
+});`;
+  return makeZip({ "manifest.json": JSON.stringify(manifest, null, 2), "scripts/main.js": script });
+}
+
 if (typeof module !== "undefined") {
   module.exports = {parseNBT, encodeClipboard, decodeClipboard, fromMcstructure,
-    fromJavaStructure, fromLitematic, fromSchem, writeMcstructure};
+    fromJavaStructure, fromLitematic, fromSchem, writeMcstructure, makeImportPack};
 }
 
 // ---------- UI ----------
@@ -362,6 +442,14 @@ if (typeof document !== "undefined") {
       const clip = decodeClipboard($("code").value);
       download(writeMcstructure(clip), "projection.mcstructure", "application/octet-stream");
       $("status").textContent = `已下載 .mcstructure（${clip.blocks.length} 個方塊）。`;
+    } catch (error) { $("status").textContent = "失敗：" + error.message; }
+  });
+  $("downloadPack").addEventListener("click", () => {
+    try {
+      const code = $("code").value.trim();
+      decodeClipboard(code);
+      download(makeImportPack(code), "BlockCounter-Import.mcpack", "application/octet-stream");
+      $("status").textContent = "已下載匯入包：匯入遊戲、在世界啟用這個行為包，開 BlockCounter 主選單點「載入匯入包投影」。";
     } catch (error) { $("status").textContent = "失敗：" + error.message; }
   });
   $("downloadJson").addEventListener("click", () => {

@@ -32,7 +32,7 @@
           },
           {
             "binding_type": "view",
-            "source_property_name": "((#title_text - '§b§c§g§r') = #title_text)",
+            "source_property_name": "(((#title_text - '§b§c§g§r') = #title_text) and ((#title_text - '§b§c§m§r') = #title_text))",
             "target_property_name": "#visible"
           }
         ]

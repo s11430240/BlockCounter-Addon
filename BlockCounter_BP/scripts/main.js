@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.0";
+const BLOCKCOUNTER_VERSION = "1.4.1";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -2698,7 +2698,7 @@ function isConnectableNeighbor(typeId) {
     if (!typeId || typeId === "minecraft:air") return false;
     if (hologramConnectionCategory(typeId)) return true;
     const nonSolidSuffixes = ["_carpet", "_pressure_plate", "_button", "_torch", "_rail",
-        "_sign", "_sapling", "_flower", "_door", "_trapdoor", "_slab", "_stairs"];
+        "_sign", "_sapling", "_flower", "_door"];
     if (nonSolidSuffixes.some((suffix) => typeId.endsWith(suffix))) return false;
     return !["minecraft:lever", "minecraft:lantern", "minecraft:soul_lantern",
         "minecraft:chain", "minecraft:ladder", "minecraft:vine", "minecraft:scaffolding",
@@ -4045,7 +4045,7 @@ function openMainMenu(player) {
     const rotText = `${((rotation % 4 + 4) % 4) * 90}°`;
 
     const form = new ActionFormData();
-    form.title(`方塊統計控制台 v${BLOCKCOUNTER_VERSION}`);
+    form.title(`§b§c§m§r方塊統計控制台 v${BLOCKCOUNTER_VERSION}`);
     form.body(`目前座標：\nP1: §a${p1Text}\n§rP2: §a${p2Text}\n剪貼簿狀態：§e${clipText}\n投影角度：§b${rotText}`);
 
     // 用陣列依序註冊按鈕文字與對應動作，避免手動計算 index 造成錯位。
@@ -4120,6 +4120,22 @@ function openMainMenu(player) {
         label: "投影存檔庫",
         run: () => openProjectionLibrary(player)
     });
+    if (world.getDynamicProperty("bc:import:count")) {
+        actions.push({
+            label: "載入匯入包投影（一次匯入）",
+            run: () => {
+                try {
+                    const chunks = world.getDynamicProperty("bc:import:count");
+                    let code = "";
+                    for (let i = 0; i < chunks; i++) code += world.getDynamicProperty(`bc:import:${i}`) ?? "";
+                    const { blocks, size } = bcApplyImportedCode(player, code);
+                    player.sendMessage(`[匯入包] 成功！共 ${blocks.length} 個方塊（${size.x}x${size.y}x${size.z}），拿選區工具右鍵目標位置放下投影。`);
+                } catch (error) {
+                    player.sendMessage(`[匯入包失敗] ${error.message ?? error}`);
+                }
+            }
+        });
+    }
     actions.push({
         label: "投影微調、鏡像、進度與驗證",
         run: () => openProjectionAdjustMenu(player)
