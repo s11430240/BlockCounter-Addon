@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.2.0";
+const BLOCKCOUNTER_VERSION = "1.2.1";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -606,7 +606,8 @@ const BLOCK_TEXTURE_TABLE = [
     [543, ["minecraft:light_gray_concrete_powder"]],
     [544, ["minecraft:chiseled_polished_blackstone"]],
     [545, ["minecraft:light_blue_glazed_terracotta"]],
-    [546, ["minecraft:cracked_polished_blackstone_bricks"]]
+    [546, ["minecraft:cracked_polished_blackstone_bricks"]],
+    [547, ["minecraft:scaffolding"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -629,7 +630,16 @@ const BLOCK_ICON_OVERRIDES = {
     "custom:block_counter": "textures/items/block_counter_icon",
     "custom:block_counter_tool": "textures/items/block_counter_icon",
     "custom:block_counter_selector": "textures/items/block_counter_selector_icon",
-    "custom:block_counter_checker": "textures/items/block_counter_checker_icon"
+    "custom:block_counter_checker": "textures/items/block_counter_checker_icon",
+    "minecraft:allow": "textures/blocks/bedrock",
+    "minecraft:deny": "textures/blocks/bedrock",
+    "minecraft:border_block": "textures/blocks/bedrock",
+    "minecraft:camera": "textures/blocks/bedrock",
+    "minecraft:light_block": "textures/blocks/glowstone",
+    "minecraft:barrier": "textures/blocks/bedrock",
+    "minecraft:structure_void": "textures/blocks/bedrock",
+    "minecraft:fire": "textures/items/flint_and_steel",
+    "minecraft:soul_fire": "textures/items/flint_and_steel"
 };
 
 function getBlockIconPath(typeId, permutation) {
@@ -659,7 +669,8 @@ const HOLOGRAM_SHAPE = {
     CHAIN: 17,
     FENCE_GATE: 18,
     LANTERN: 19,
-    PLANT: 20
+    PLANT: 20,
+    SCAFFOLDING: 21
 };
 
 const HOLOGRAM_DIRECTION_YAW = { south: 0, west: 90, north: 180, east: 270 };
@@ -727,6 +738,8 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.CHAIN;
     } else if (typeId === "minecraft:lantern" || typeId === "minecraft:soul_lantern") {
         shapeIndex = HOLOGRAM_SHAPE.LANTERN;
+    } else if (typeId === "minecraft:scaffolding") {
+        shapeIndex = HOLOGRAM_SHAPE.SCAFFOLDING;
     } else if (CROSS_SHAPE_BLOCK_IDS.has(typeId) || typeId.endsWith("_sapling") || typeId.endsWith("_flower")) {
         shapeIndex = HOLOGRAM_SHAPE.PLANT;
     }
@@ -774,11 +787,14 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         connections[rotateHorizontalValue(directionName, rot)] = sourceConnections[directionName];
     }
 
-    return {
-        shapeIndex,
-        yaw: rotatesWithFacing ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0,
-        connections
-    };
+    let finalYaw = rotatesWithFacing
+        ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0;
+    if (shapeIndex === HOLOGRAM_SHAPE.DOOR && isEnabled(stateValue("open_bit", "open"))) {
+        // 開著的門板與關閉時垂直；鉸鏈在右側時往反方向轉。
+        const hingeRight = isEnabled(stateValue("door_hinge_bit"));
+        finalYaw = (finalYaw + (hingeRight ? 270 : 90)) % 360;
+    }
+    return { shapeIndex, yaw: finalYaw, connections };
 }
 
 function sendUnknownTextureDiagnostics(player, unknownTypes, label = "材質診斷") {
@@ -1072,7 +1088,6 @@ const BLOCK_FALLBACK_MAP = {
     "minecraft:redstone_wire": "minecraft:redstone_ore",
     "minecraft:repeater": "minecraft:redstone_ore",
     "minecraft:comparator": "minecraft:redstone_ore",
-    "minecraft:scaffolding": "minecraft:oak_planks",
     "minecraft:ladder": "minecraft:oak_planks",
     "minecraft:torch": "minecraft:glowstone",
     "minecraft:redstone_torch": "minecraft:redstone_ore",
@@ -1200,7 +1215,8 @@ const NON_FULL_BLOCK_SUFFIXES = [
     "_trapdoor",
     "_door",
     "_pane",
-    "_hanging_sign", "_standing_sign", "_sign",
+    "_hanging_sign", "_standing_sign", "_wall_sign", "_sign",
+    "_shelf", "_sapling",
     "_carpet"
 ];
 
@@ -1218,6 +1234,34 @@ function resolveNonFullBlockAlias(typeId) {
     if (BLOCK_FALLBACK_MAP[typeId]) {
         NON_FULL_ALIAS_CACHE.set(typeId, BLOCK_FALLBACK_MAP[typeId]);
         return BLOCK_FALLBACK_MAP[typeId];
+    }
+
+    // 1b. 家族規則：上蠟銅、氧化銅變體、珊瑚扇、蠟燭蛋糕等共用同家族貼圖
+    const bareForFamily = typeId.replace("minecraft:", "").replace(/^waxed_/, "");
+    const familyRules = [
+        [/^(exposed_|weathered_|oxidized_)?chiseled_copper$/, "minecraft:chiseled_copper"],
+        [/copper_bars$/, "minecraft:iron_bars"],
+        [/copper_chain$/, "minecraft:chain"],
+        [/copper_lantern$/, "minecraft:lantern"],
+        [/copper_chest$/, "minecraft:chest"],
+        [/copper_golem_statue$/, "minecraft:copper_block"],
+        [/lightning_rod$/, "minecraft:lightning_rod"],
+        [/_candle_cake$/, "minecraft:cake"],
+        [/^(dead_)?(brain|bubble|fire|horn|tube)_coral(_fan|_wall_fan)?$/, null]
+    ];
+    for (const [pattern, target] of familyRules) {
+        const match = bareForFamily.match(pattern);
+        if (!match) continue;
+        const resolved = target ?? `minecraft:${match[1] ?? ""}${match[2]}_coral_block`;
+        NON_FULL_ALIAS_CACHE.set(typeId, resolved);
+        return resolved;
+    }
+    if (bareForFamily !== typeId.replace("minecraft:", "")) {
+        const unwaxed = resolveNonFullBlockAlias(`minecraft:${bareForFamily}`);
+        if (unwaxed) {
+            NON_FULL_ALIAS_CACHE.set(typeId, unwaxed);
+            return unwaxed;
+        }
     }
 
     // 2. 字典裡沒有的話，再用後綴自動推算
@@ -2270,15 +2314,49 @@ function bcWriteString(bytes, text) {
     for (const byte of encoded) bytes.push(byte);
 }
 
+const BC_STATE_SHORT_KEYS = {
+    "minecraft:cardinal_direction": "c", "minecraft:facing_direction": "f",
+    "minecraft:block_face": "b", "minecraft:pillar_axis": "p",
+    "upper_block_bit": "u", "open_bit": "o", "door_hinge_bit": "h",
+    "minecraft:vertical_half": "v", "top_slot_bit": "t",
+    "upside_down_bit": "d", "weirdo_direction": "w",
+    "rail_direction": "r", "wood_type": "y", "color": "l"
+};
+const BC_STATE_LONG_KEYS = Object.fromEntries(
+    Object.entries(BC_STATE_SHORT_KEYS).map(([long, short]) => [short, long]));
+
+function bcCompactStates(states) {
+    const out = {};
+    for (const [key, value] of Object.entries(states ?? {})) {
+        // 連接狀態由鄰居推導，存了只會讓代碼變長。
+        if (key.includes("connection_type") || key.endsWith("_connection")) continue;
+        const shortKey = BC_STATE_SHORT_KEYS[key] ?? key;
+        out[shortKey] = value === true ? 1 : value === false ? 0 : value;
+    }
+    return out;
+}
+
+function bcExpandStates(states) {
+    const out = {};
+    for (const [key, value] of Object.entries(states ?? {})) {
+        const longKey = BC_STATE_LONG_KEYS[key] ?? key;
+        out[longKey] = longKey.endsWith("_bit") && (value === 0 || value === 1)
+            ? value === 1 : value;
+    }
+    return out;
+}
+
 // clipboard: { size, anchor, blocks: [{relX, relY, relZ, typeId, states}] }
 function encodeClipboardToCode(clipboard) {
     const palette = [];
     const paletteIndex = new Map();
     const entries = clipboard.blocks.map((block) => {
-        const key = `${block.typeId}\n${JSON.stringify(block.states ?? {})}`;
+        const compactStates = bcCompactStates(block.states);
+        const shortTypeId = block.typeId.replace(/^minecraft:/, "");
+        const key = `${shortTypeId}\n${JSON.stringify(compactStates)}`;
         if (!paletteIndex.has(key)) {
             paletteIndex.set(key, palette.length);
-            palette.push({ typeId: block.typeId, states: block.states ?? {} });
+            palette.push({ typeId: shortTypeId, states: compactStates });
         }
         return { ...block, palette: paletteIndex.get(key) };
     }).sort((a, b) => a.relY - b.relY || a.relZ - b.relZ || a.relX - b.relX);
@@ -2350,7 +2428,10 @@ function decodeCodeToClipboard(code) {
         const typeId = readString();
         let states = {};
         try { states = JSON.parse(readString()); } catch (e) { states = {}; }
-        palette.push({ typeId, states });
+        palette.push({
+            typeId: typeId.includes(":") ? typeId : `minecraft:${typeId}`,
+            states: bcExpandStates(states)
+        });
     }
     const blocks = [];
     const blockCount = readVarint();
@@ -2378,15 +2459,31 @@ function openExportCodeForm(player) {
         }))
     };
     const code = encodeClipboardToCode(serializable);
-    const form = new ModalFormData();
+
+    const form = new ActionFormData();
     form.title("匯出投影代碼");
-    form.textField(
-        `共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字。\n全選複製下面整段代碼，存到記事本或傳給自己；到另一個世界用「匯入投影代碼」貼上即可還原投影。`,
-        "BC1....",
-        code
-    );
-    safeShowForm(player, form, () => {});
-    player.sendMessage(`§a[匯出] 投影代碼已產生（${code.length} 字），請在表單裡全選複製。`);
+    form.body(`共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字。\n` +
+        "遊戲 API 不能直接寫入系統剪貼簿，「一鍵複製」會把代碼傳到你的聊天室，點開聊天紀錄即可複製；也可以顯示代碼表單全選複製。");
+    form.button("📋 一鍵複製（傳到聊天室）");
+    form.button("🔤 顯示代碼（全選複製）");
+    form.button("返回主選單");
+    safeShowForm(player, form, (res) => {
+        if (res.selection === 0) {
+            const chunkSize = 400;
+            const chunkCount = Math.ceil(code.length / chunkSize);
+            player.sendMessage(`§a[匯出] 投影代碼共 ${chunkCount} 段，依序複製接起來就是完整代碼：`);
+            for (let i = 0; i < chunkCount; i++) {
+                player.sendMessage(code.slice(i * chunkSize, (i + 1) * chunkSize));
+            }
+        } else if (res.selection === 1) {
+            const codeForm = new ModalFormData();
+            codeForm.title("匯出投影代碼");
+            codeForm.textField("全選複製下面整段代碼，存到記事本或傳給自己；到另一個世界用「匯入投影代碼」貼上即可還原投影。", "BC1....", code);
+            safeShowForm(player, codeForm, () => {});
+        } else {
+            openMainMenu(player);
+        }
+    });
 }
 
 function openImportCodeForm(player) {
@@ -2593,14 +2690,14 @@ function showResult(player, total, counts, layerCounts, info, page = 0) {
     const pageEntries = entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
     let body = `📐 區域體積：${info.length} × ${info.width} × ${info.height} (共 ${info.volume} 方塊)\n`;
     body += `🧱 方塊總數：${formatItemAmount(total)} | 材料種類：${entries.length}\n`;
-    body += `🖼️ 每項按鈕使用對應原版圖示 | 第 ${currentPage + 1}/${pageCount} 頁`;
+    body += `🖼️ 圖示右邊數字為數量，點圖示可快速過濾 | 第 ${currentPage + 1}/${pageCount} 頁`;
 
     const form = new ActionFormData();
     form.title("方塊統計結果");
     form.body(body);
     const actions = [];
     for (const [type, amount] of pageEntries) {
-        form.button(`${type.replace("minecraft:", "")} × ${formatItemAmount(amount)}`, getBlockIconPath(type));
+        form.button(`× ${formatItemAmount(amount)}`, getBlockIconPath(type));
         actions.push({ type: "block", id: type });
     }
 

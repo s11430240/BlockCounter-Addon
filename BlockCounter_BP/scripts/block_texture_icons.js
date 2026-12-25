@@ -546,5 +546,6 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/concrete_powder_silver",
     "textures/blocks/chiseled_polished_blackstone",
     "textures/blocks/glazed_terracotta_light_blue",
-    "textures/blocks/cracked_polished_blackstone_bricks"
+    "textures/blocks/cracked_polished_blackstone_bricks",
+    "textures/blocks/scaffolding_side"
 ]);
