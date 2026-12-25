@@ -6,7 +6,8 @@ import {
     BlockComponentTypes, 
     BlockPermutation,
     Direction,
-    GameMode
+    GameMode,
+    StructureSaveMode
 } from "@minecraft/server";
 import { 
     ModalFormData, 
@@ -14,7 +15,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.2.1";
+const BLOCKCOUNTER_VERSION = "1.3.0";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -607,7 +608,10 @@ const BLOCK_TEXTURE_TABLE = [
     [544, ["minecraft:chiseled_polished_blackstone"]],
     [545, ["minecraft:light_blue_glazed_terracotta"]],
     [546, ["minecraft:cracked_polished_blackstone_bricks"]],
-    [547, ["minecraft:scaffolding"]]
+    [547, ["minecraft:scaffolding"]],
+    [548, ["minecraft:rail_curved"]],
+    [549, ["minecraft:scaffolding_top"]],
+    [550, ["minecraft:scaffolding_bottom"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -618,6 +622,177 @@ for (const [index, ids] of BLOCK_TEXTURE_TABLE) {
     for (const id of ids) {
         BLOCK_TEXTURE_INDEX_MAP.set(id, index);
     }
+}
+
+// ==========================================
+// 方塊中文名稱 (顯示用，不用方塊 ID)
+// 先查完整對照表，查不到用「材質 + 種類」組合推算，
+// 例如 oak_door -> 橡木 + 門 = 橡木門；搜尋打「橡木」會找到所有橡木變種。
+// ==========================================
+const BLOCK_NAME_ZH_EXACT = {
+    "minecraft:air": "空氣", "minecraft:stone": "石頭", "minecraft:grass_block": "草地",
+    "minecraft:dirt": "泥土", "minecraft:coarse_dirt": "粗泥", "minecraft:podzol": "灰壤",
+    "minecraft:mycelium": "菌絲體", "minecraft:bedrock": "基岩", "minecraft:sand": "沙",
+    "minecraft:red_sand": "紅沙", "minecraft:gravel": "礫石", "minecraft:clay": "黏土",
+    "minecraft:water": "水", "minecraft:flowing_water": "流動的水",
+    "minecraft:lava": "熔岩", "minecraft:flowing_lava": "流動的熔岩",
+    "minecraft:ice": "冰", "minecraft:packed_ice": "浮冰", "minecraft:blue_ice": "藍冰",
+    "minecraft:snow": "雪", "minecraft:snow_layer": "雪片", "minecraft:powder_snow": "細雪",
+    "minecraft:glass": "玻璃", "minecraft:tinted_glass": "遮光玻璃",
+    "minecraft:glowstone": "螢光石", "minecraft:sea_lantern": "海燈籠",
+    "minecraft:obsidian": "黑曜石", "minecraft:crying_obsidian": "哭泣的黑曜石",
+    "minecraft:netherrack": "地獄石", "minecraft:soul_sand": "靈魂沙",
+    "minecraft:soul_soil": "靈魂土", "minecraft:magma_block": "岩漿塊", "minecraft:magma": "岩漿塊",
+    "minecraft:end_stone": "終界石", "minecraft:bedrock": "基岩",
+    "minecraft:crafting_table": "工作台", "minecraft:furnace": "熔爐",
+    "minecraft:blast_furnace": "高爐", "minecraft:smoker": "煙燻爐",
+    "minecraft:chest": "箱子", "minecraft:trapped_chest": "陷阱箱",
+    "minecraft:ender_chest": "終界箱", "minecraft:barrel": "木桶",
+    "minecraft:shulker_box": "界伏盒", "minecraft:anvil": "鐵砧",
+    "minecraft:enchanting_table": "附魔台", "minecraft:brewing_stand": "釀造台",
+    "minecraft:cauldron": "鍋釜", "minecraft:composter": "堆肥桶",
+    "minecraft:cartography_table": "製圖台", "minecraft:fletching_table": "製箭台",
+    "minecraft:smithing_table": "鍛造台", "minecraft:grindstone": "砂輪",
+    "minecraft:loom": "織布機", "minecraft:stonecutter": "切石機",
+    "minecraft:lectern": "講台", "minecraft:bell": "鐘", "minecraft:beacon": "烽火台",
+    "minecraft:conduit": "潮湧核心", "minecraft:lodestone": "磁石",
+    "minecraft:respawn_anchor": "重生錨", "minecraft:tnt": "TNT",
+    "minecraft:bookshelf": "書櫃", "minecraft:chiseled_bookshelf": "雕紋書櫃",
+    "minecraft:jukebox": "唱片機", "minecraft:note_block": "音階盒",
+    "minecraft:dispenser": "發射器", "minecraft:dropper": "投擲器",
+    "minecraft:hopper": "漏斗", "minecraft:piston": "活塞",
+    "minecraft:sticky_piston": "黏性活塞", "minecraft:observer": "偵測器",
+    "minecraft:redstone_block": "紅石方塊", "minecraft:redstone_lamp": "紅石燈",
+    "minecraft:redstone_torch": "紅石火把", "minecraft:redstone_wire": "紅石粉",
+    "minecraft:lever": "拉桿", "minecraft:target": "標靶",
+    "minecraft:rail": "鐵軌", "minecraft:powered_rail": "動力鐵軌",
+    "minecraft:detector_rail": "感測鐵軌", "minecraft:activator_rail": "觸發鐵軌",
+    "minecraft:scaffolding": "鷹架", "minecraft:ladder": "梯子",
+    "minecraft:torch": "火把", "minecraft:soul_torch": "靈魂火把",
+    "minecraft:lantern": "燈籠", "minecraft:soul_lantern": "靈魂燈籠",
+    "minecraft:chain": "鎖鏈", "minecraft:end_rod": "終界燭",
+    "minecraft:lightning_rod": "避雷針", "minecraft:candle": "蠟燭",
+    "minecraft:flower_pot": "花盆", "minecraft:bed": "床",
+    "minecraft:cobblestone": "鵝卵石", "minecraft:mossy_cobblestone": "青苔鵝卵石",
+    "minecraft:stone_bricks": "石磚", "minecraft:bricks": "磚塊",
+    "minecraft:sandstone": "砂岩", "minecraft:red_sandstone": "紅砂岩",
+    "minecraft:quartz_block": "石英方塊", "minecraft:purpur_block": "紫珀方塊",
+    "minecraft:prismarine": "海磷石", "minecraft:dark_prismarine": "暗海磷石",
+    "minecraft:nether_bricks": "地獄磚", "minecraft:red_nether_bricks": "紅地獄磚",
+    "minecraft:basalt": "玄武岩", "minecraft:polished_basalt": "拋光玄武岩",
+    "minecraft:smooth_basalt": "平滑玄武岩", "minecraft:blackstone": "黑石",
+    "minecraft:deepslate": "深板岩", "minecraft:cobbled_deepslate": "深板岩鵝卵石",
+    "minecraft:calcite": "方解石", "minecraft:tuff": "凝灰岩",
+    "minecraft:dripstone_block": "滴水石方塊", "minecraft:amethyst_block": "紫水晶方塊",
+    "minecraft:budding_amethyst": "紫水晶母岩", "minecraft:sculk": "伏聆",
+    "minecraft:mud": "泥巴", "minecraft:packed_mud": "泥磚胚", "minecraft:mud_bricks": "泥磚",
+    "minecraft:grass": "草", "minecraft:short_grass": "矮草", "minecraft:tall_grass": "高草",
+    "minecraft:fern": "蕨類", "minecraft:large_fern": "大型蕨類",
+    "minecraft:dead_bush": "枯灌木", "minecraft:vine": "藤蔓",
+    "minecraft:lily_pad": "荷葉", "minecraft:seagrass": "海草",
+    "minecraft:kelp": "海帶", "minecraft:bamboo": "竹子",
+    "minecraft:sugar_cane": "甘蔗", "minecraft:cactus": "仙人掌",
+    "minecraft:pumpkin": "南瓜", "minecraft:carved_pumpkin": "雕刻過的南瓜",
+    "minecraft:jack_o_lantern": "南瓜燈", "minecraft:melon_block": "西瓜",
+    "minecraft:hay_block": "乾草捆", "minecraft:bone_block": "骨塊",
+    "minecraft:slime": "史萊姆方塊", "minecraft:honey_block": "蜂蜜塊",
+    "minecraft:honeycomb_block": "蜂巢塊", "minecraft:bee_nest": "蜂窩",
+    "minecraft:beehive": "蜂箱", "minecraft:sponge": "海綿",
+    "minecraft:wet_sponge": "濕海綿", "minecraft:farmland": "耕地",
+    "minecraft:dirt_path": "土徑", "minecraft:grass_path": "土徑",
+    "minecraft:iron_bars": "鐵柵欄", "minecraft:iron_door": "鐵門",
+    "minecraft:iron_trapdoor": "鐵地板門", "minecraft:iron_block": "鐵方塊",
+    "minecraft:gold_block": "金方塊", "minecraft:diamond_block": "鑽石方塊",
+    "minecraft:emerald_block": "綠寶石方塊", "minecraft:netherite_block": "獄髓方塊",
+    "minecraft:copper_block": "銅方塊", "minecraft:lapis_block": "青金石方塊",
+    "minecraft:coal_block": "煤炭方塊", "minecraft:raw_iron_block": "粗鐵方塊",
+    "minecraft:raw_gold_block": "粗金方塊", "minecraft:raw_copper_block": "粗銅方塊",
+    "minecraft:ancient_debris": "遠古遺骸", "minecraft:gilded_blackstone": "鑲金黑石",
+    "minecraft:reinforced_deepslate": "強化深板岩",
+    "custom:block_counter": "方塊統計器", "custom:block_counter_tool": "方塊統計工具",
+    "custom:block_counter_selector": "選區工具", "custom:block_counter_checker": "缺料比對器"
+};
+
+const BLOCK_MATERIAL_ZH = {
+    oak: "橡木", spruce: "杉木", birch: "樺木", jungle: "叢林木", acacia: "相思木",
+    dark_oak: "黑橡木", mangrove: "紅樹林木", cherry: "櫻花木", bamboo: "竹",
+    pale_oak: "蒼白橡木", poplar: "白楊木", crimson: "緋紅", warped: "扭曲",
+    stone: "石", cobblestone: "鵝卵石", mossy_cobblestone: "青苔鵝卵石",
+    stone_brick: "石磚", mossy_stone_brick: "青苔石磚", cracked_stone_brick: "裂紋石磚",
+    chiseled_stone_brick: "雕紋石磚", granite: "花崗岩", polished_granite: "拋光花崗岩",
+    diorite: "閃長岩", polished_diorite: "拋光閃長岩", andesite: "安山岩",
+    polished_andesite: "拋光安山岩", sandstone: "砂岩", red_sandstone: "紅砂岩",
+    smooth_sandstone: "平滑砂岩", smooth_red_sandstone: "平滑紅砂岩",
+    cut_sandstone: "切製砂岩", cut_red_sandstone: "切製紅砂岩",
+    chiseled_sandstone: "雕紋砂岩", chiseled_red_sandstone: "雕紋紅砂岩",
+    brick: "磚", nether_brick: "地獄磚", red_nether_brick: "紅地獄磚",
+    quartz: "石英", smooth_quartz: "平滑石英", purpur: "紫珀",
+    prismarine: "海磷石", prismarine_brick: "海磷石磚", dark_prismarine: "暗海磷石",
+    end_stone_brick: "終界石磚", deepslate: "深板岩", cobbled_deepslate: "深板岩鵝卵石",
+    polished_deepslate: "拋光深板岩", deepslate_brick: "深板岩磚",
+    deepslate_tile: "深板岩瓦", blackstone: "黑石", polished_blackstone: "拋光黑石",
+    polished_blackstone_brick: "拋光黑石磚", basalt: "玄武岩",
+    tuff: "凝灰岩", polished_tuff: "拋光凝灰岩", tuff_brick: "凝灰岩磚",
+    calcite: "方解石", mud_brick: "泥磚", resin_brick: "樹脂磚",
+    cinnabar: "朱砂", cinnabar_brick: "朱砂磚", sulfur: "硫磺", sulfur_brick: "硫磺磚",
+    copper: "銅", exposed_copper: "斑駁銅", weathered_copper: "風化銅",
+    oxidized_copper: "氧化銅", waxed_copper: "上蠟銅", waxed_exposed_copper: "上蠟斑駁銅",
+    waxed_weathered_copper: "上蠟風化銅", waxed_oxidized_copper: "上蠟氧化銅",
+    cut_copper: "切製銅", exposed_cut_copper: "斑駁切製銅",
+    weathered_cut_copper: "風化切製銅", oxidized_cut_copper: "氧化切製銅",
+    iron: "鐵", gold: "金", diamond: "鑽石", emerald: "綠寶石",
+    netherite: "獄髓", lapis: "青金石", coal: "煤炭", redstone: "紅石",
+    amethyst: "紫水晶", obsidian: "黑曜石", ice: "冰", packed_ice: "浮冰",
+    snow: "雪", mossy: "青苔", mushroom: "蘑菇", red_mushroom: "紅色蘑菇",
+    brown_mushroom: "棕色蘑菇", nether_wart: "地獄疙瘩", warped_wart: "扭曲疙瘩",
+    shroomlight: "蕈光體", froglight: "蛙光燈", ochre_froglight: "赭黃蛙光燈",
+    verdant_froglight: "青翠蛙光燈", pearlescent_froglight: "珠光蛙光燈",
+    glow_lichen: "螢光地衣", sculk: "伏聆", resin: "樹脂",
+    white: "白色", orange: "橙色", magenta: "洋紅色", light_blue: "淺藍色",
+    yellow: "黃色", lime: "淺綠色", pink: "粉紅色", gray: "灰色",
+    light_gray: "淺灰色", silver: "淺灰色", cyan: "青色", purple: "紫色",
+    blue: "藍色", brown: "棕色", green: "綠色", red: "紅色", black: "黑色"
+};
+
+const BLOCK_KIND_ZH = [
+    ["_double_slab", "雙層半磚"], ["_slab", "半磚"], ["_stairs", "階梯"],
+    ["_fence_gate", "柵欄門"], ["_fence", "柵欄"], ["_wall", "牆"],
+    ["_trapdoor", "地板門"], ["_door", "門"], ["_pressure_plate", "壓力板"],
+    ["_button", "按鈕"], ["_hanging_sign", "懸掛式告示牌"],
+    ["_standing_sign", "告示牌"], ["_wall_sign", "牆上告示牌"], ["_sign", "告示牌"],
+    ["_shelf", "櫃子"], ["_sapling", "樹苗"], ["_leaves", "樹葉"],
+    ["_log", "原木"], ["_wood", "木材"], ["_planks", "木材"],
+    ["_stem", "菌柄"], ["_hyphae", "菌絲"], ["_pane", "玻璃片"],
+    ["_carpet", "地毯"], ["_wool", "羊毛"], ["_concrete_powder", "混凝土粉末"],
+    ["_concrete", "混凝土"], ["_terracotta", "陶土"],
+    ["_glazed_terracotta", "釉陶"], ["_stained_glass", "染色玻璃"],
+    ["_shulker_box", "界伏盒"], ["_candle", "蠟燭"], ["_bed", "床"],
+    ["_banner", "旗幟"], ["_coral_block", "珊瑚方塊"], ["_coral_fan", "珊瑚扇"],
+    ["_coral", "珊瑚"], ["_ore", "礦石"], ["_block", "方塊"],
+    ["_bricks", "磚"], ["_tiles", "瓦"], ["_pillar", "柱"]
+];
+
+function getBlockDisplayName(typeId) {
+    if (!typeId) return "未知方塊";
+    if (BLOCK_NAME_ZH_EXACT[typeId]) return BLOCK_NAME_ZH_EXACT[typeId];
+    const bare = typeId.replace(/^minecraft:/, "");
+    for (const [suffix, kind] of BLOCK_KIND_ZH) {
+        if (!bare.endsWith(suffix)) continue;
+        const material = bare.slice(0, -suffix.length);
+        const materialZh = BLOCK_MATERIAL_ZH[material] ??
+            BLOCK_NAME_ZH_EXACT[`minecraft:${material}`];
+        if (materialZh) return materialZh + kind;
+    }
+    if (BLOCK_MATERIAL_ZH[bare]) return BLOCK_MATERIAL_ZH[bare];
+    // 組合不出來時才退回 ID，避免顯示空白。
+    return bare;
+}
+
+function blockMatchesQuery(typeId, query) {
+    if (!query) return true;
+    const q = query.trim().toLowerCase();
+    return typeId.toLowerCase().includes(q) ||
+        getBlockDisplayName(typeId).includes(query.trim());
 }
 
 const BLOCK_ICON_OVERRIDES = {
@@ -738,8 +913,6 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.CHAIN;
     } else if (typeId === "minecraft:lantern" || typeId === "minecraft:soul_lantern") {
         shapeIndex = HOLOGRAM_SHAPE.LANTERN;
-    } else if (typeId === "minecraft:scaffolding") {
-        shapeIndex = HOLOGRAM_SHAPE.SCAFFOLDING;
     } else if (CROSS_SHAPE_BLOCK_IDS.has(typeId) || typeId.endsWith("_sapling") || typeId.endsWith("_flower")) {
         shapeIndex = HOLOGRAM_SHAPE.PLANT;
     }
@@ -753,9 +926,15 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         direction = ({ 2: "north", 3: "south", 4: "west", 5: "east" })[direction] ?? "south";
     }
     const yaw = HOLOGRAM_DIRECTION_YAW[direction] ?? 0;
+    // Bedrock rail_direction 是數字：0 南北、1 東西、2 上升東、3 上升西、
+    // 4 上升北、5 上升南、6 東南彎、7 西南彎、8 西北彎、9 東北彎。
     const railDirection = stateValue("rail_direction");
-    const railYaw = railDirection === "east_west" || railDirection === "ascending_east" ||
-        railDirection === "ascending_west" ? 90 : 0;
+    const railDirNum = typeof railDirection === "number" ? railDirection :
+        ({ north_south: 0, east_west: 1, ascending_east: 2, ascending_west: 3,
+           ascending_north: 4, ascending_south: 5 }[railDirection] ?? 0);
+    const railYaw = [1, 2, 3].includes(railDirNum) ? 90 :
+        railDirNum === 6 ? 0 : railDirNum === 7 ? 90 : railDirNum === 8 ? 180 : railDirNum === 9 ? 270 : 0;
+    const railCurved = railDirNum >= 6;
     const rotatesWithFacing = [
         HOLOGRAM_SHAPE.STAIRS_BOTTOM, HOLOGRAM_SHAPE.STAIRS_TOP,
         HOLOGRAM_SHAPE.FENCE_GATE, HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.BUTTON,
@@ -789,12 +968,16 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
 
     let finalYaw = rotatesWithFacing
         ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0;
+    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.FENCE_GATE].includes(shapeIndex)) {
+        // cardinal_direction 是鉸鏈軸方向，門板平面與它平行，所以要再轉 90 度。
+        finalYaw = (finalYaw + 90) % 360;
+    }
     if (shapeIndex === HOLOGRAM_SHAPE.DOOR && isEnabled(stateValue("open_bit", "open"))) {
         // 開著的門板與關閉時垂直；鉸鏈在右側時往反方向轉。
         const hingeRight = isEnabled(stateValue("door_hinge_bit"));
         finalYaw = (finalYaw + (hingeRight ? 270 : 90)) % 360;
     }
-    return { shapeIndex, yaw: finalYaw, connections };
+    return { shapeIndex, yaw: finalYaw, connections, railCurved };
 }
 
 function sendUnknownTextureDiagnostics(player, unknownTypes, label = "材質診斷") {
@@ -1049,6 +1232,10 @@ function getTextureFacesForBlock(typeId, permutation) {
     } else if (typeId === "minecraft:podzol") {
         faces.top = 238;
         faces.bottom = 8;
+        faces.multiFace = true;
+    } else if (typeId === "minecraft:scaffolding") {
+        faces.top = 549;
+        faces.bottom = 550;
         faces.multiFace = true;
     } else if (typeId === "minecraft:quartz_block") {
         faces.top = 239;
@@ -1607,7 +1794,7 @@ function refreshHologramEntities(player, preview) {
             // 依實際方塊 typeId 設定材質索引 entity property，
             // render controller 會依此索引切換成對應的貼圖陣列成員，
             // 使全息投影的材質與被複製/選取的方塊材質一致。
-            const textureIndex = getTextureIndexForBlock(b.typeId, b.permutation);
+            const textureIndex = shape.railCurved ? 548 : getTextureIndexForBlock(b.typeId, b.permutation);
             const faces = getTextureFacesForBlock(b.typeId, b.permutation);
             if (textureIndex === UNKNOWN_TEXTURE_INDEX) {
                 unknownTextureTypes.add(b.typeId);
@@ -2494,23 +2681,248 @@ function openImportCodeForm(player) {
         const code = String(res.formValues[0] ?? "").trim();
         if (!code) return;
         try {
-            const decoded = decodeCodeToClipboard(code);
-            const blocks = decoded.blocks.map((block) => {
-                let permutation = null;
-                try {
-                    permutation = BlockPermutation.resolve(block.typeId, block.states);
-                } catch (e) {
-                    try { permutation = BlockPermutation.resolve(block.typeId); } catch (e2) {}
-                }
-                return { ...block, permutation };
-            });
-            playerClipboards.set(player.id, { size: decoded.size, anchor: decoded.anchor, blocks });
-            playerPreviews.delete(player.id);
-            clearHologramEntities(player.id, player);
-            player.sendMessage(`§a[匯入] 成功！共 ${blocks.length} 個方塊（${decoded.size.x}×${decoded.size.y}×${decoded.size.z}）。`);
+            const { blocks, size } = bcApplyImportedCode(player, code);
+            player.sendMessage(`§a[匯入] 成功！共 ${blocks.length} 個方塊（${size.x}×${size.y}×${size.z}）。`);
             player.sendMessage("§e▶ 拿「選區工具」對目標位置右鍵，即可在這個世界放下投影；或在主選單手動輸入座標。");
         } catch (error) {
             player.sendMessage(`§c[匯入失敗] ${error.message ?? error}`);
+        }
+    });
+}
+
+// ==========================================
+// 投影存檔庫 (存在這個世界裡，關掉重開還在)
+// 用 world dynamic property 存投影代碼，太長就分段存。
+// ==========================================
+const BC_SAVE_INDEX_KEY = "bc:saves:index";
+const BC_SAVE_CHUNK_SIZE = 8000;
+
+function bcGetSaveNames() {
+    try {
+        return JSON.parse(world.getDynamicProperty(BC_SAVE_INDEX_KEY) ?? "[]");
+    } catch (e) { return []; }
+}
+
+function bcSetSaveNames(names) {
+    world.setDynamicProperty(BC_SAVE_INDEX_KEY, JSON.stringify(names));
+}
+
+function bcSaveProjection(name, code) {
+    const chunks = Math.ceil(code.length / BC_SAVE_CHUNK_SIZE);
+    world.setDynamicProperty(`bc:save:${name}:count`, chunks);
+    for (let i = 0; i < chunks; i++) {
+        world.setDynamicProperty(`bc:save:${name}:${i}`,
+            code.slice(i * BC_SAVE_CHUNK_SIZE, (i + 1) * BC_SAVE_CHUNK_SIZE));
+    }
+    const names = bcGetSaveNames();
+    if (!names.includes(name)) {
+        names.push(name);
+        bcSetSaveNames(names);
+    }
+}
+
+function bcLoadProjectionCode(name) {
+    const chunks = world.getDynamicProperty(`bc:save:${name}:count`);
+    if (!chunks) return null;
+    let code = "";
+    for (let i = 0; i < chunks; i++) {
+        code += world.getDynamicProperty(`bc:save:${name}:${i}`) ?? "";
+    }
+    return code;
+}
+
+function bcDeleteProjection(name) {
+    const chunks = world.getDynamicProperty(`bc:save:${name}:count`) ?? 0;
+    for (let i = 0; i < chunks; i++) {
+        world.setDynamicProperty(`bc:save:${name}:${i}`, undefined);
+    }
+    world.setDynamicProperty(`bc:save:${name}:count`, undefined);
+    bcSetSaveNames(bcGetSaveNames().filter((n) => n !== name));
+}
+
+function bcClipboardToCode(clip) {
+    return encodeClipboardToCode({
+        size: clip.size,
+        anchor: clip.anchor,
+        blocks: clip.blocks.map((block) => ({
+            relX: block.relX, relY: block.relY, relZ: block.relZ,
+            typeId: block.typeId,
+            states: block.permutation ? block.permutation.getAllStates() : (block.states ?? {})
+        }))
+    });
+}
+
+function bcApplyImportedCode(player, code) {
+    const decoded = decodeCodeToClipboard(code);
+    const blocks = decoded.blocks.map((block) => {
+        let permutation = null;
+        try {
+            permutation = BlockPermutation.resolve(block.typeId, block.states);
+        } catch (e) {
+            try { permutation = BlockPermutation.resolve(block.typeId); } catch (e2) {}
+        }
+        return { ...block, permutation };
+    });
+    playerClipboards.set(player.id, { size: decoded.size, anchor: decoded.anchor, blocks });
+    playerPreviews.delete(player.id);
+    clearHologramEntities(player.id, player);
+    return { blocks, size: decoded.size };
+}
+
+function openSaveProjectionForm(player) {
+    const clip = playerClipboards.get(player.id);
+    if (!clip) return player.sendMessage("§c[錯誤] 剪貼簿是空的，請先複製一個區域！");
+    const form = new ModalFormData();
+    form.title("存入投影存檔庫");
+    form.textField(`幫這個投影取個名字（${clip.blocks.length} 個方塊，存在這個世界裡）`, "例如：我的房子");
+    safeShowForm(player, form, (res) => {
+        const name = String(res.formValues[0] ?? "").trim();
+        if (!name) return;
+        try {
+            bcSaveProjection(name, bcClipboardToCode(clip));
+            player.sendMessage(`§a[存檔] 已存入「${name}」，之後在主選單「投影存檔庫」載入。`);
+        } catch (error) {
+            player.sendMessage(`§c[存檔失敗] ${error.message ?? error}`);
+        }
+    });
+}
+
+function openProjectionLibrary(player) {
+    const names = bcGetSaveNames();
+    const form = new ActionFormData();
+    form.title("投影存檔庫");
+    form.body(names.length
+        ? `這個世界存了 ${names.length} 個投影，點名稱載入到剪貼簿。`
+        : "還沒有存檔。先複製區域，再用主選單「存入投影存檔庫」。");
+    const actions = [];
+    for (const name of names) {
+        form.button(`📂 ${name}`);
+        actions.push({ type: "load", name });
+    }
+    for (const name of names) {
+        form.button(`🗑️ 刪除「${name}」`);
+        actions.push({ type: "delete", name });
+    }
+    form.button("返回主選單");
+    actions.push({ type: "back" });
+    safeShowForm(player, form, (res) => {
+        const action = actions[res.selection];
+        if (!action || action.type === "back") return openMainMenu(player);
+        if (action.type === "delete") {
+            bcDeleteProjection(action.name);
+            player.sendMessage(`§e[存檔] 已刪除「${action.name}」。`);
+            return openProjectionLibrary(player);
+        }
+        try {
+            const code = bcLoadProjectionCode(action.name);
+            if (!code) throw new Error("找不到存檔資料");
+            const { blocks, size } = bcApplyImportedCode(player, code);
+            player.sendMessage(`§a[載入] 「${action.name}」共 ${blocks.length} 個方塊（${size.x}×${size.y}×${size.z}），拿選區工具右鍵目標位置放下投影。`);
+        } catch (error) {
+            player.sendMessage(`§c[載入失敗] ${error.message ?? error}`);
+        }
+    });
+}
+
+// ==========================================
+// 結構檔存取 (StructureManager)
+// 存：把選區存成世界內的命名結構 (跨重啟保留)。
+// 載：把結構逐格讀進剪貼簿做投影，不必真的放置。
+// 跨世界：Windows 版用結構方塊 Export 匯出 .mcstructure，
+// 放進新世界行為包 structures/<namespace>/<name>.mcstructure 後，
+// 在這裡輸入 ID (namespace:name) 即可載入。
+// ==========================================
+function bcStructureIdFromName(name) {
+    const cleaned = name.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_");
+    return `blockcounter:${cleaned || "projection"}`;
+}
+
+function openSaveStructureForm(player) {
+    const sel = playerSelections.get(player.id);
+    if (!sel?.p1 || !sel?.p2) return player.sendMessage("§c[錯誤] 請先設定 P1 與 P2！");
+    const { minX, maxX, minY, maxY, minZ, maxZ } = getMinMax(sel.p1, sel.p2);
+    if (maxX - minX + 1 > 64 || maxZ - minZ + 1 > 64 || maxY - minY + 1 > 384) {
+        return player.sendMessage("§c[錯誤] 結構檔上限 64×384×64，這個選區太大了，請縮小或分段存。");
+    }
+    const form = new ModalFormData();
+    form.title("存成結構檔");
+    form.textField("結構名稱（英文小寫、數字、底線）", "例如：house1");
+    safeShowForm(player, form, (res) => {
+        const id = bcStructureIdFromName(String(res.formValues[0] ?? ""));
+        try {
+            world.structureManager.delete(id);
+            const structure = world.structureManager.createFromWorld(
+                id, player.dimension, sel.p1, sel.p2,
+                { includeEntities: false, saveMode: StructureSaveMode.World });
+            player.sendMessage(`§a[結構檔] 已存「${id}」（${structure.size.x}×${structure.size.y}×${structure.size.z}）。`);
+            player.sendMessage("§e跨世界用法：Windows 版用結構方塊 Export 匯出 .mcstructure，放進新世界行為包 structures/blockcounter/ 資料夾，在新世界輸入這個 ID 載入。");
+        } catch (error) {
+            player.sendMessage(`§c[結構檔失敗] ${error.message ?? error}`);
+        }
+    });
+}
+
+function bcLoadStructureToClipboard(player, id) {
+    const structure = world.structureManager.get(id);
+    if (!structure) throw new Error(`找不到結構「${id}」，確認 ID 正確且行為包已啟用`);
+    const blocks = [];
+    for (let x = 0; x < structure.size.x; x++) {
+        for (let y = 0; y < structure.size.y; y++) {
+            for (let z = 0; z < structure.size.z; z++) {
+                const permutation = structure.getBlockPermutation({ x, y, z });
+                if (!permutation || permutation.type.id === "minecraft:air") continue;
+                blocks.push({ relX: x, relY: y, relZ: z, typeId: permutation.type.id, permutation });
+            }
+        }
+    }
+    playerClipboards.set(player.id, {
+        size: { ...structure.size }, anchor: { x: 0, y: 0, z: 0 }, blocks
+    });
+    playerPreviews.delete(player.id);
+    clearHologramEntities(player.id, player);
+    return blocks;
+}
+
+function openLoadStructureMenu(player) {
+    let ids = [];
+    try { ids = world.structureManager.getWorldStructureIds(); } catch (e) {}
+    const form = new ActionFormData();
+    form.title("載入結構檔");
+    form.body(ids.length
+        ? `這個世界有 ${ids.length} 個結構，點名稱載入到剪貼簿做投影。\n行為包裡的 .mcstructure 用「輸入 ID 載入」。`
+        : "這個世界還沒有結構。用「輸入 ID 載入」載入行為包 structures 資料夾裡的 .mcstructure。");
+    const actions = [];
+    for (const id of ids) {
+        form.button(`🏠 ${id}`);
+        actions.push({ type: "load", id });
+    }
+    form.button("⌨️ 輸入 ID 載入（行為包結構檔）");
+    actions.push({ type: "manual" });
+    form.button("返回主選單");
+    actions.push({ type: "back" });
+    safeShowForm(player, form, (res) => {
+        const action = actions[res.selection];
+        if (!action || action.type === "back") return openMainMenu(player);
+        if (action.type === "manual") {
+            const input = new ModalFormData();
+            input.title("輸入結構 ID");
+            input.textField("結構 ID（namespace:name）", "例如：blockcounter:house1");
+            return safeShowForm(player, input, (inputRes) => {
+                const id = String(inputRes.formValues[0] ?? "").trim();
+                if (!id) return;
+                try {
+                    const blocks = bcLoadStructureToClipboard(player, id);
+                    player.sendMessage(`§a[結構檔] 已載入「${id}」共 ${blocks.length} 個方塊，拿選區工具右鍵目標位置放下投影。`);
+                } catch (error) {
+                    player.sendMessage(`§c[載入失敗] ${error.message ?? error}`);
+                }
+            });
+        }
+        try {
+            const blocks = bcLoadStructureToClipboard(player, action.id);
+            player.sendMessage(`§a[結構檔] 已載入「${action.id}」共 ${blocks.length} 個方塊，拿選區工具右鍵目標位置放下投影。`);
+        } catch (error) {
+            player.sendMessage(`§c[載入失敗] ${error.message ?? error}`);
         }
     });
 }
@@ -2593,6 +3005,24 @@ function openMainMenu(player) {
     actions.push({
         label: "📥 匯入投影代碼（貼上 BC1. 代碼）",
         run: () => openImportCodeForm(player)
+    });
+    if (clip) {
+        actions.push({
+            label: "💾 存入投影存檔庫（這個世界）",
+            run: () => openSaveProjectionForm(player)
+        });
+    }
+    actions.push({
+        label: "📂 投影存檔庫",
+        run: () => openProjectionLibrary(player)
+    });
+    actions.push({
+        label: "🏠 存成結構檔（選區）",
+        run: () => openSaveStructureForm(player)
+    });
+    actions.push({
+        label: "🏠 載入結構檔做投影",
+        run: () => openLoadStructureMenu(player)
     });
     actions.push({
         label: "⚙️ 自訂過濾方塊清單",
@@ -2680,49 +3110,70 @@ function openPlacementCoordForm(player) {
     });
 }
 
+// ==========================================
+// 格狀介面 (JSON UI)：統計結果與方塊選取共用
+// 資源包 ui/bc_grid.json 把帶標記的表單畫成 9x6 格子，
+// 圖示右下角顯示數量/✓，下方顯示中文名稱。
+// 按鈕文字協定：§b§c§r + 6 字元標籤 + 中文名稱
+// ==========================================
+const BC_GRID_MARKER = "§b§c§g§r";
+const BC_GRID_PAGE_SIZE = 54;
+
+function bcGridButtonText(label, name) {
+    return `§b§c§r${String(label ?? "").padStart(6, " ")}${name}`;
+}
+
+// items: [{name, label, icon, action}]，nav: [{label, action}]
+function openGridForm(player, title, body, items, nav, onAction) {
+    const form = new ActionFormData();
+    form.title(BC_GRID_MARKER + title);
+    form.body(body);
+    for (let i = 0; i < BC_GRID_PAGE_SIZE; i++) {
+        const item = items[i];
+        if (item) form.button(bcGridButtonText(item.label, item.name), item.icon);
+        else form.button("", "");
+    }
+    for (let i = 0; i < 8; i++) {
+        const navItem = nav[i];
+        form.button(navItem ? navItem.label : "", "");
+    }
+    safeShowForm(player, form, (res) => {
+        if (res.selection === undefined) return;
+        if (res.selection < BC_GRID_PAGE_SIZE) {
+            const item = items[res.selection];
+            if (item) onAction(item.action);
+        } else {
+            const navItem = nav[res.selection - BC_GRID_PAGE_SIZE];
+            if (navItem) onAction(navItem.action);
+        }
+    });
+}
+
 function showResult(player, total, counts, layerCounts, info, page = 0) {
     const entries = Object.entries(counts)
         .filter(([, amount]) => amount > 0)
         .sort(([a], [b]) => a.localeCompare(b));
-    const pageSize = 14;
-    const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+    const pageCount = Math.max(1, Math.ceil(entries.length / BC_GRID_PAGE_SIZE));
     const currentPage = Math.max(0, Math.min(page, pageCount - 1));
-    const pageEntries = entries.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-    let body = `📐 區域體積：${info.length} × ${info.width} × ${info.height} (共 ${info.volume} 方塊)\n`;
-    body += `🧱 方塊總數：${formatItemAmount(total)} | 材料種類：${entries.length}\n`;
-    body += `🖼️ 圖示右邊數字為數量，點圖示可快速過濾 | 第 ${currentPage + 1}/${pageCount} 頁`;
+    const pageEntries = entries.slice(currentPage * BC_GRID_PAGE_SIZE, (currentPage + 1) * BC_GRID_PAGE_SIZE);
+    const body = `體積 ${info.length}×${info.width}×${info.height}｜總數 ${formatItemAmount(total)}｜${entries.length} 種｜第 ${currentPage + 1}/${pageCount} 頁`;
 
-    const form = new ActionFormData();
-    form.title("方塊統計結果");
-    form.body(body);
-    const actions = [];
-    for (const [type, amount] of pageEntries) {
-        form.button(`× ${formatItemAmount(amount)}`, getBlockIconPath(type));
-        actions.push({ type: "block", id: type });
-    }
+    const items = pageEntries.map(([type, amount]) => ({
+        name: getBlockDisplayName(type),
+        label: amount > 99999 ? "99999+" : String(amount),
+        icon: getBlockIconPath(type),
+        action: { type: "block", id: type }
+    }));
+    const nav = [];
+    if (currentPage > 0) nav.push({ label: "上一頁", action: { type: "page", page: currentPage - 1 } });
+    if (currentPage + 1 < pageCount) nav.push({ label: "下一頁", action: { type: "page", page: currentPage + 1 } });
+    nav.push({ label: "複製區域", action: { type: "copy" } });
+    nav.push({ label: "分層", action: { type: "layers" } });
+    nav.push({ label: "聊天清單", action: { type: "chat" } });
+    nav.push({ label: "快速過濾", action: { type: "iconPicker" } });
+    nav.push({ label: "確定", action: { type: "close" } });
 
-    if (currentPage > 0) {
-        form.button("⬅ 上一頁");
-        actions.push({ type: "page", page: currentPage - 1 });
-    }
-    if (currentPage + 1 < pageCount) {
-        form.button("下一頁 ➡");
-        actions.push({ type: "page", page: currentPage + 1 });
-    }
-    form.button("確定");
-    actions.push({ type: "close" });
-    form.button("📋 複製目前區域");
-    actions.push({ type: "copy" });
-    form.button("🥞 查看 Y 軸分層數據");
-    actions.push({ type: "layers" });
-    form.button("📢 發送總清單至聊天室");
-    actions.push({ type: "chat" });
-    form.button("🖼️ 查看選區方塊圖示／快速過濾");
-    actions.push({ type: "iconPicker" });
-
-    safeShowForm(player, form, (response) => {
-        const action = actions[response.selection];
-        if (!action) return;
+    openGridForm(player, "方塊統計結果", body, items, nav, (action) => {
         if (action.type === "block") {
             openRegionBlockIconPicker(player, total, counts, layerCounts, info, action.id);
         } else if (action.type === "page") {
@@ -2734,7 +3185,7 @@ function showResult(player, total, counts, layerCounts, info, page = 0) {
             showLayerResult(player, layerCounts, info);
         } else if (action.type === "chat") {
             const list = entries
-                .map(([type, amount]) => `${type.replace("minecraft:", "")}: ${formatItemAmount(amount)}`)
+                .map(([type, amount]) => `${getBlockDisplayName(type)}: ${formatItemAmount(amount)}`)
                 .join("\n");
             world.sendMessage(`§e[${player.name} 的區域建材清單]\n${list}`);
         } else if (action.type === "iconPicker") {
@@ -2745,77 +3196,54 @@ function showResult(player, total, counts, layerCounts, info, page = 0) {
 
 function openRegionBlockIconPicker(player, total, counts, layerCounts, info, query = "", page = 0) {
     const filterList = getPlayerFilterList(player.id);
-    const normalizedQuery = query.trim().toLowerCase();
     const blockIds = Object.keys(counts)
         .filter((id) => counts[id] > 0)
         .sort((a, b) => a.localeCompare(b));
-    const matchingIds = normalizedQuery
-        ? blockIds.filter((id) => id.toLowerCase().includes(normalizedQuery))
-        : blockIds;
-    const pageSize = 36;
-    const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
+    const matchingIds = blockIds.filter((id) => blockMatchesQuery(id, query));
+    const pageCount = Math.max(1, Math.ceil(matchingIds.length / BC_GRID_PAGE_SIZE));
     const currentPage = Math.max(0, Math.min(page, pageCount - 1));
-    const pageIds = matchingIds.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+    const pageIds = matchingIds.slice(currentPage * BC_GRID_PAGE_SIZE, (currentPage + 1) * BC_GRID_PAGE_SIZE);
 
-    const form = new ActionFormData();
-    form.title("選取範圍方塊圖示");
-    form.body(
-        `選區方塊 ${blockIds.length} 種 | 搜尋：${normalizedQuery || "全部"}\n` +
-        `結果 ${matchingIds.length} 種 | 第 ${currentPage + 1}/${pageCount} 頁\n` +
-        "只顯示圖示、不顯示文字；點擊圖示可將該方塊加入統計過濾清單，✓ 表示已在過濾清單。想找特定方塊用搜尋。"
-    );
-    form.button("🔎 搜尋選區方塊");
+    const items = pageIds.map((id) => ({
+        name: getBlockDisplayName(id),
+        label: filterList.includes(id) ? "✓" : String(counts[id]),
+        icon: getBlockIconPath(id),
+        action: { type: "block", id }
+    }));
+    const nav = [{ label: "搜尋", action: { type: "search" } }];
+    if (currentPage > 0) nav.push({ label: "上一頁", action: { type: "page", page: currentPage - 1 } });
+    if (currentPage + 1 < pageCount) nav.push({ label: "下一頁", action: { type: "page", page: currentPage + 1 } });
+    nav.push({ label: "返回統計", action: { type: "back" } });
 
-    const actions = [];
-    for (const id of pageIds) {
-        form.button(filterList.includes(id) ? "✓" : " ", getBlockIconPath(id));
-        actions.push({ type: "block", id });
-    }
-
-    if (currentPage > 0) {
-        form.button("⬅ 上一頁");
-        actions.push({ type: "page", page: currentPage - 1 });
-    }
-    if (currentPage + 1 < pageCount) {
-        form.button("下一頁 ➡");
-        actions.push({ type: "page", page: currentPage + 1 });
-    }
-    form.button("返回統計結果");
-    actions.push({ type: "back" });
-
-    safeShowForm(player, form, (response) => {
-        if (response.selection === 0) {
-            const searchForm = new ModalFormData();
-            searchForm.title("搜尋選區方塊");
-            searchForm.textField("輸入方塊名稱或 ID", "例如：stone、glass", query);
-            safeShowForm(player, searchForm, (searchResponse) => {
-                const searchTerm = String(searchResponse.formValues[0] ?? "").trim();
-                openRegionBlockIconPicker(player, total, counts, layerCounts, info, searchTerm, 0);
-            });
-            return;
-        }
-
-        const action = actions[response.selection - 1];
-        if (!action) return;
-        if (action.type === "block") {
-            const existingIndex = filterList.indexOf(action.id);
-            if (existingIndex !== -1) filterList.splice(existingIndex, 1);
-            filterList.unshift(action.id);
-            player.sendMessage(existingIndex === -1
-                ? `§a[設定] 已將 ${action.id} 加入過濾清單並移到最上方。`
-                : `§e[設定] 已將 ${action.id} 移到最近使用清單最上方。`);
-
-            const selection = playerSelections.get(player.id);
-            if (!selection || !selection.p1 || !selection.p2) return;
-            const updated = getAreaBlockCounts(player, selection.p1, selection.p2);
-            const updatedTotal = Object.values(updated.counts).reduce((sum, count) => sum + count, 0);
-            showResult(player, updatedTotal, updated.counts, updated.layerCounts, updated.info);
-        } else if (action.type === "page") {
-            openRegionBlockIconPicker(player, total, counts, layerCounts, info, query, action.page);
-        } else {
-            showResult(player, total, counts, layerCounts, info);
-        }
-    });
+    openGridForm(player, "選取範圍方塊",
+        `搜尋：${query || "全部"}｜${matchingIds.length} 種｜第 ${currentPage + 1}/${pageCount} 頁｜點格子加入過濾，✓ 已排除`,
+        items, nav, (action) => {
+            if (action.type === "search") {
+                const searchForm = new ModalFormData();
+                searchForm.title("搜尋選區方塊");
+                searchForm.textField("輸入中文名稱或 ID", "例如：橡木、石頭、glass", query);
+                safeShowForm(player, searchForm, (searchResponse) => {
+                    const searchTerm = String(searchResponse.formValues[0] ?? "").trim();
+                    openRegionBlockIconPicker(player, total, counts, layerCounts, info, searchTerm, 0);
+                });
+            } else if (action.type === "block") {
+                const existingIndex = filterList.indexOf(action.id);
+                if (existingIndex !== -1) filterList.splice(existingIndex, 1);
+                filterList.unshift(action.id);
+                player.sendMessage(existingIndex === -1
+                    ? `§a[設定] 已將${getBlockDisplayName(action.id)}加入過濾清單。`
+                    : `§e[設定] 已將${getBlockDisplayName(action.id)}移到最近使用最上方。`);
+                const selection = playerSelections.get(player.id);
+                if (!selection || !selection.p1 || !selection.p2) return;
+                const updated = getAreaBlockCounts(player, selection.p1, selection.p2);
+                const updatedTotal = Object.values(updated.counts).reduce((sum, count) => sum + count, 0);
+                showResult(player, updatedTotal, updated.counts, updated.layerCounts, updated.info);
+            } else if (action.type === "page") {
+                openRegionBlockIconPicker(player, total, counts, layerCounts, info, query, action.page);
+            } else {
+                showResult(player, total, counts, layerCounts, info);
+            }
+        });
 }
 
 function openLayerSelectMenu(player, preview) {
@@ -2859,7 +3287,7 @@ function openFilterMenu(player) {
     const filterList = getPlayerFilterList(player.id);
     let body = "🚫 §l當前過濾不統計的方塊：§r\n--------------------\n";
     filterList.forEach((id, index) => {
-        body += `${index + 1}. ${id.replace("minecraft:", "")}\n`;
+        body += `${index + 1}. ${getBlockDisplayName(id)}\n`;
     });
 
     const form = new ActionFormData();
@@ -2928,76 +3356,56 @@ function openBlockFilterPicker(player, query = "", page = 0) {
     }
 
     const filterList = getPlayerFilterList(player.id);
-    const normalizedQuery = query.trim().toLowerCase();
     const filterPriority = new Map(filterList.map((id, index) => [id, index]));
     const matchingIds = blockIds
-        .filter((id) => !normalizedQuery || id.toLowerCase().includes(normalizedQuery))
+        .filter((id) => blockMatchesQuery(id, query))
         .sort((a, b) => {
             const aPriority = filterPriority.has(a) ? filterPriority.get(a) : Number.POSITIVE_INFINITY;
             const bPriority = filterPriority.has(b) ? filterPriority.get(b) : Number.POSITIVE_INFINITY;
             return aPriority - bPriority || a.localeCompare(b);
         });
-    const pageSize = 36;
-    const pageCount = Math.max(1, Math.ceil(matchingIds.length / pageSize));
+    const pageCount = Math.max(1, Math.ceil(matchingIds.length / BC_GRID_PAGE_SIZE));
     const currentPage = Math.max(0, Math.min(page, pageCount - 1));
-    const pageIds = matchingIds.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+    const pageIds = matchingIds.slice(currentPage * BC_GRID_PAGE_SIZE, (currentPage + 1) * BC_GRID_PAGE_SIZE);
 
-    const form = new ActionFormData();
-    form.title("選取要排除的方塊");
-    form.body(
-        `搜尋：${normalizedQuery || "全部方塊"}\n` +
-        `結果 ${matchingIds.length} 個 | 第 ${currentPage + 1}/${pageCount} 頁\n` +
-        "只顯示圖示、不顯示文字；點擊圖示即可加入／移出過濾清單，✓ 表示已排除。想找特定方塊用搜尋。"
-    );
+    const items = pageIds.map((id) => ({
+        name: getBlockDisplayName(id),
+        label: filterList.includes(id) ? "✓" : "",
+        icon: getBlockIconPath(id),
+        action: { type: "block", id }
+    }));
+    const nav = [{ label: "搜尋", action: { type: "search" } }];
+    if (currentPage > 0) nav.push({ label: "上一頁", action: { type: "page", page: currentPage - 1 } });
+    if (currentPage + 1 < pageCount) nav.push({ label: "下一頁", action: { type: "page", page: currentPage + 1 } });
+    nav.push({ label: "返回設定", action: { type: "back" } });
 
-    form.button("🔎 搜尋方塊");
-    const actions = [];
-    for (const id of pageIds) {
-        form.button(filterList.includes(id) ? "✓" : " ", getBlockIconPath(id));
-        actions.push({ type: "block", id });
-    }
-
-    if (currentPage > 0) {
-        form.button("⬅ 上一頁");
-        actions.push({ type: "page", page: currentPage - 1 });
-    }
-    if (currentPage + 1 < pageCount) {
-        form.button("下一頁 ➡");
-        actions.push({ type: "page", page: currentPage + 1 });
-    }
-    form.button("返回過濾設定");
-    actions.push({ type: "back" });
-
-    safeShowForm(player, form, (response) => {
-        if (response.selection === 0) {
-            const searchForm = new ModalFormData();
-            searchForm.title("搜尋方塊");
-            searchForm.textField("輸入方塊名稱或 ID", "例如：stone、glass");
-            safeShowForm(player, searchForm, (searchResponse) => {
-                const searchTerm = String(searchResponse.formValues[0] ?? "").trim();
-                openBlockFilterPicker(player, searchTerm, 0);
-            });
-            return;
-        }
-
-        const action = actions[response.selection - 1];
-        if (!action) return;
-        if (action.type === "block") {
-            const existingIndex = filterList.indexOf(action.id);
-            if (existingIndex !== -1) {
-                filterList.splice(existingIndex, 1);
-                player.sendMessage(`§e[設定] 已將 ${action.id} 移出過濾清單，之後會統計它。`);
+    openGridForm(player, "選取要排除的方塊",
+        `搜尋：${query || "全部方塊"}｜${matchingIds.length} 個｜第 ${currentPage + 1}/${pageCount} 頁｜點格子切換，✓ 已排除`,
+        items, nav, (action) => {
+            if (action.type === "search") {
+                const searchForm = new ModalFormData();
+                searchForm.title("搜尋方塊");
+                searchForm.textField("輸入中文名稱或 ID", "例如：橡木、石頭、glass", query);
+                safeShowForm(player, searchForm, (searchResponse) => {
+                    const searchTerm = String(searchResponse.formValues[0] ?? "").trim();
+                    openBlockFilterPicker(player, searchTerm, 0);
+                });
+            } else if (action.type === "block") {
+                const existingIndex = filterList.indexOf(action.id);
+                if (existingIndex !== -1) {
+                    filterList.splice(existingIndex, 1);
+                    player.sendMessage(`§e[設定] 已將${getBlockDisplayName(action.id)}移出過濾清單，之後會統計它。`);
+                } else {
+                    filterList.unshift(action.id);
+                    player.sendMessage(`§a[設定] 已將${getBlockDisplayName(action.id)}加入過濾清單！`);
+                }
+                openBlockFilterPicker(player, query, currentPage);
+            } else if (action.type === "page") {
+                openBlockFilterPicker(player, query, action.page);
             } else {
-                filterList.unshift(action.id);
-                player.sendMessage(`§a[設定] 已將 ${action.id} 加入過濾清單！`);
+                openFilterMenu(player);
             }
-            openBlockFilterPicker(player, query, page);
-        } else if (action.type === "page") {
-            openBlockFilterPicker(player, query, action.page);
-        } else {
-            openFilterMenu(player);
-        }
-    });
+        });
 }
 
 function openAddFilterForm(player) {
@@ -3027,7 +3435,7 @@ function openRemoveFilterForm(player) {
 
     const form = new ModalFormData();
     form.title("移除過濾方塊");
-    form.dropdown("選擇要移除的過濾方塊：", list.map(item => item.replace("minecraft:", "")));
+    form.dropdown("選擇要移除的過濾方塊：", list.map(item => getBlockDisplayName(item)));
 
     safeShowForm(player, form, (res) => {
         const removedItem = list.splice(res.formValues[0], 1);

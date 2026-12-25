@@ -552,7 +552,10 @@
             "Texture.tex_544",
             "Texture.tex_545",
             "Texture.tex_546",
-            "Texture.tex_547"
+            "Texture.tex_547",
+            "Texture.tex_548",
+            "Texture.tex_549",
+            "Texture.tex_550"
           ]
         }
       },
@@ -573,7 +576,7 @@
           "thin_surface": "query.property('custom:shape_index') == 3",
           "stairs_bottom": "query.property('custom:shape_index') == 4",
           "stairs_top": "query.property('custom:shape_index') == 5",
-          "wall_post": "query.property('custom:shape_index') == 6",
+          "wall_post": "query.property('custom:shape_index') == 6 && !((query.property('custom:connection_north') == 1 && query.property('custom:connection_south') == 1 && query.property('custom:connection_east') == 0 && query.property('custom:connection_west') == 0) || (query.property('custom:connection_east') == 1 && query.property('custom:connection_west') == 1 && query.property('custom:connection_north') == 0 && query.property('custom:connection_south') == 0))",
           "wall_north": "query.property('custom:shape_index') == 6 && query.property('custom:connection_north') == 1",
           "wall_south": "query.property('custom:shape_index') == 6 && query.property('custom:connection_south') == 1",
           "wall_east": "query.property('custom:shape_index') == 6 && query.property('custom:connection_east') == 1",
@@ -1158,7 +1161,10 @@
             "Texture.tex_544",
             "Texture.tex_545",
             "Texture.tex_546",
-            "Texture.tex_547"
+            "Texture.tex_547",
+            "Texture.tex_548",
+            "Texture.tex_549",
+            "Texture.tex_550"
           ]
         }
       },
@@ -1740,7 +1746,10 @@
             "Texture.tex_544",
             "Texture.tex_545",
             "Texture.tex_546",
-            "Texture.tex_547"
+            "Texture.tex_547",
+            "Texture.tex_548",
+            "Texture.tex_549",
+            "Texture.tex_550"
           ]
         }
       },
@@ -2313,7 +2322,10 @@
             "Texture.tex_544",
             "Texture.tex_545",
             "Texture.tex_546",
-            "Texture.tex_547"
+            "Texture.tex_547",
+            "Texture.tex_548",
+            "Texture.tex_549",
+            "Texture.tex_550"
           ]
         }
       },
