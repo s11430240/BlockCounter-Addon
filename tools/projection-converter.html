@@ -364,7 +364,7 @@ function makeZip(files) {
 function makeImportPack(code) {
   const chunks = [];
   for (let i = 0; i < code.length; i += 8000) chunks.push(code.slice(i, i + 8000));
-  const uuid = () => crypto.randomUUID ? crypto.randomUUID() :
+  const uuid = () => (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() :
     "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
       const r = Math.random() * 16 | 0;
       return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
@@ -419,8 +419,10 @@ if (typeof document !== "undefined") {
   });
   function download(bytes, filename, type) {
     const url = URL.createObjectURL(new Blob([bytes], {type}));
-    const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
-    URL.revokeObjectURL(url);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
   $("chunks").addEventListener("click", () => {
     const code = $("code").value.trim();
