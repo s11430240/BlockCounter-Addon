@@ -120,8 +120,8 @@ function encodeClipboard(clip) {
 }
 const LONG_KEYS = Object.fromEntries(Object.entries(SHORT_KEYS).map(([l,s]) => [s,l]));
 function decodeClipboard(code) {
-  const trimmed = code.trim();
-  if (!trimmed.startsWith("BC1.")) throw new Error("代碼必須以 BC1. 開頭");
+  let trimmed = code.trim().replace(/\s+/g, "");
+  if (!trimmed.startsWith("BC1.")) trimmed = "BC1." + trimmed;
   const b64 = trimmed.slice(4).replace(/-/g,"+").replace(/_/g,"/");
   const binary = atob(b64 + "=".repeat((4 - b64.length % 4) % 4));
   const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));

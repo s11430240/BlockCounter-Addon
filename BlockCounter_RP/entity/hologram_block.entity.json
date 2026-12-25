@@ -557,7 +557,19 @@
         "tex_547": "textures/blocks/scaffolding_side",
         "tex_548": "textures/blocks/rail_normal_turned",
         "tex_549": "textures/blocks/scaffolding_top",
-        "tex_550": "textures/blocks/scaffolding_bottom"
+        "tex_550": "textures/blocks/scaffolding_bottom",
+        "tex_551": "textures/blocks/cave_vines_head",
+        "tex_552": "textures/blocks/mangrove_propagule",
+        "tex_553": "textures/blocks/sweet_berry_bush_2",
+        "tex_554": "textures/blocks/azalea_plant",
+        "tex_555": "textures/blocks/glow_lichen",
+        "tex_556": "textures/blocks/hanging_roots",
+        "tex_557": "textures/blocks/spore_blossom",
+        "tex_558": "textures/blocks/big_dripleaf_top",
+        "tex_559": "textures/blocks/small_dripleaf_top",
+        "tex_560": "textures/blocks/pitcher_plant_top",
+        "tex_561": "textures/blocks/torchflower",
+        "tex_562": "textures/blocks/pink_petals"
       },
       "geometry": {
         "default": "geometry.hologram_cube"

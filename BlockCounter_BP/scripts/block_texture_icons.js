@@ -550,5 +550,17 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/scaffolding_side",
     "textures/blocks/rail_normal_turned",
     "textures/blocks/scaffolding_top",
-    "textures/blocks/scaffolding_bottom"
+    "textures/blocks/scaffolding_bottom",
+    "textures/blocks/cave_vines_head",
+    "textures/blocks/mangrove_propagule",
+    "textures/blocks/sweet_berry_bush_2",
+    "textures/blocks/azalea_plant",
+    "textures/blocks/glow_lichen",
+    "textures/blocks/hanging_roots",
+    "textures/blocks/spore_blossom",
+    "textures/blocks/big_dripleaf_top",
+    "textures/blocks/small_dripleaf_top",
+    "textures/blocks/pitcher_plant_top",
+    "textures/blocks/torchflower",
+    "textures/blocks/pink_petals"
 ]);

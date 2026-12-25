@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.1";
+const BLOCKCOUNTER_VERSION = "1.4.2";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -610,7 +610,19 @@ const BLOCK_TEXTURE_TABLE = [
     [547, ["minecraft:scaffolding"]],
     [548, ["minecraft:rail_curved"]],
     [549, ["minecraft:scaffolding_top"]],
-    [550, ["minecraft:scaffolding_bottom"]]
+    [550, ["minecraft:scaffolding_bottom"]],
+    [551, ["minecraft:cave_vines", "minecraft:cave_vines_body_with_berries", "minecraft:cave_vines_head_with_berries"]],
+    [552, ["minecraft:mangrove_propagule"]],
+    [553, ["minecraft:sweet_berry_bush"]],
+    [554, ["minecraft:azalea", "minecraft:flowering_azalea"]],
+    [555, ["minecraft:glow_lichen_bc"]],
+    [556, ["minecraft:hanging_roots"]],
+    [557, ["minecraft:spore_blossom_bc"]],
+    [558, ["minecraft:big_dripleaf"]],
+    [559, ["minecraft:small_dripleaf"]],
+    [560, ["minecraft:pitcher_crop", "minecraft:pitcher_plant"]],
+    [561, ["minecraft:torchflower_crop"]],
+    [562, ["minecraft:pink_petals"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
