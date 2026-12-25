@@ -562,5 +562,13 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/small_dripleaf_top",
     "textures/blocks/pitcher_plant_top",
     "textures/blocks/torchflower",
-    "textures/blocks/pink_petals"
+    "textures/blocks/pink_petals",
+    "textures/blocks/cinnabar",
+    "textures/blocks/polished_cinnabar",
+    "textures/blocks/cinnabar_bricks",
+    "textures/blocks/chiseled_cinnabar",
+    "textures/blocks/sulfur",
+    "textures/blocks/polished_sulfur",
+    "textures/blocks/sulfur_bricks",
+    "textures/blocks/chiseled_sulfur"
 ]);

@@ -625,11 +625,11 @@ const BLOCK_TEXTURE_TABLE = [
     [562, ["minecraft:pink_petals"]],
     [563, ["minecraft:cinnabar"]],
     [564, ["minecraft:polished_cinnabar"]],
-    [565, ["minecraft:cinnabar_bricks"]],
+    [565, ["minecraft:cinnabar_bricks_bc"]],
     [566, ["minecraft:chiseled_cinnabar"]],
     [567, ["minecraft:sulfur"]],
     [568, ["minecraft:polished_sulfur"]],
-    [569, ["minecraft:sulfur_bricks"]],
+    [569, ["minecraft:sulfur_bricks_bc"]],
     [570, ["minecraft:chiseled_sulfur"]]
 ];
 
