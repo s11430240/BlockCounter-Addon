@@ -6,8 +6,7 @@ import {
     BlockComponentTypes, 
     BlockPermutation,
     Direction,
-    GameMode,
-    StructureSaveMode
+    GameMode
 } from "@minecraft/server";
 import { 
     ModalFormData, 
@@ -2720,9 +2719,9 @@ function computeNeighborConnections(block, occupancy) {
     return connections;
 }
 
-function refreshHologramEntities(player, preview) {
+function refreshHologramEntities(player, preview, options = {}) {
     const pId = player.id;
-    clearHologramEntities(pId, player);
+    if (options.clearFirst !== false) clearHologramEntities(pId, player);
 
     const { origin, size, blocks, rotation, layerFilter } = preview;
     const dim = player.dimension;
@@ -2782,7 +2781,13 @@ function refreshHologramEntities(player, preview) {
         }
     }
 
-    activeHologramEntities.set(pId, createdEntities);
+    if (options.clearFirst === false) {
+        const existing = activeHologramEntities.get(pId) ?? [];
+        activeHologramEntities.set(pId, existing.concat(createdEntities));
+    } else {
+        activeHologramEntities.set(pId, createdEntities);
+        if (typeof bcRefreshExtraPreviews === "function") bcRefreshExtraPreviews(player);
+    }
     system.run(() => {
         for (const entry of pendingTextureProperties) {
             try {
@@ -2933,17 +2938,47 @@ function copyArea(player, p1, p2) {
             for (let z = minZ; z <= maxZ; z++) {
                 const b = dim.getBlock({ x, y, z });
                 if (b && !b.isAir) {
-                    blocks.push({
+                    const blockData = {
                         relX: x - p1.x,
                         relY: y - p1.y,
                         relZ: z - p1.z,
                         typeId: b.typeId,
                         permutation: b.permutation
-                    });
+                    };
+                    try {
+                        const inventory = b.getComponent("minecraft:inventory");
+                        const container = inventory?.container;
+                        if (container) {
+                            const items = [];
+                            for (let slot = 0; slot < container.size; slot++) {
+                                const item = container.getItem(slot);
+                                if (item) items.push({ slot, typeId: item.typeId, amount: item.amount, nameTag: item.nameTag });
+                            }
+                            if (items.length) blockData.containerItems = items;
+                        }
+                    } catch (e) {}
+                    blocks.push(blockData);
                 }
             }
         }
     }
+
+    const copiedEntities = [];
+    try {
+        const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 };
+        const radius = Math.max(maxX - minX, maxY - minY, maxZ - minZ) / 2 + 2;
+        for (const entity of dim.getEntities({ location: center, maxDistance: radius })) {
+            if (entity.typeId === "minecraft:player" || entity.typeId === "custom:hologram_block") continue;
+            const loc = entity.location;
+            if (loc.x < minX || loc.x > maxX + 1 || loc.y < minY || loc.y > maxY + 1 || loc.z < minZ || loc.z > maxZ + 1) continue;
+            copiedEntities.push({
+                typeId: entity.typeId,
+                relX: loc.x - p1.x, relY: loc.y - p1.y, relZ: loc.z - p1.z,
+                rotationY: entity.getRotation?.().y ?? 0,
+                nameTag: entity.nameTag
+            });
+        }
+    } catch (e) {}
 
     const clipboardData = {
         size: {
@@ -2956,11 +2991,12 @@ function copyArea(player, p1, p2) {
             y: p1.y - minY,
             z: p1.z - minZ
         },
-        blocks: blocks
+        blocks: blocks,
+        entities: copiedEntities
     };
 
     playerClipboards.set(player.id, clipboardData);
-    player.sendMessage(`§a[系統] 已成功複製區域！共包含 ${blocks.length} 個方塊。`);
+    player.sendMessage(`§a[系統] 已成功複製區域！共 ${blocks.length} 個方塊、${copiedEntities.length} 個實體，容器內容一併記錄。`);
     player.sendMessage(`§e▶ 請拿「選區工具」對目標位置右鍵，即可確定貼上起點！`);
 }
 
@@ -3075,7 +3111,7 @@ function tryPlaceSingleHologramBlock(player, holoEntity) {
     try { player.playSound("dig.wood", { volume: 0.5, pitch: 1.4 }); } catch (e) {}
 
     if (preview.blocks.length === 0) {
-        player.sendMessage("§a🎉[完成] 投影結構已全部用背包材料建造完成！");
+        player.sendMessage("§a[完成] 投影結構已全部用背包材料建造完成！");
         clearPlayerBorder(pId);
         clearHologramEntities(pId, player);
         playerPreviews.delete(pId);
@@ -3141,7 +3177,7 @@ function buildFromInventoryBottomUp(player, preview) {
         player.sendMessage(`§a[由下而上建造] 已使用背包材料填入 ${filledCount} 個方塊！`);
 
         if (preview.blocks.length === 0) {
-            player.sendMessage("§a🎉[完成] 投影結構已全部用背包材料建造完成！");
+            player.sendMessage("§a[完成] 投影結構已全部用背包材料建造完成！");
             clearPlayerBorder(player.id);
             clearHologramEntities(player.id, player);
             playerPreviews.delete(player.id);
@@ -3160,6 +3196,7 @@ function setPlacementTarget(player, targetPos) {
         size: clip.size,
         anchor: clip.anchor,
         blocks: clip.blocks,
+        entities: clip.entities ?? [],
         rotation: 0,
         layerFilter: -1
     };
@@ -3252,8 +3289,40 @@ function pasteStructure(player) {
         } catch (e) {}
     }
 
-    player.sendMessage(`§a[系統] 已成功貼上結構！共放置 ${count} 個方塊。`);
-    player.sendMessage(`§e💡 若貼錯位置，可打開選單點擊「↩️ 復原 (Undo) 上一次操作」。`);
+    let restoredContainers = 0;
+    for (const b of blocks) {
+        if (!b.containerItems?.length) continue;
+        try {
+            const rotated = rotateRelCoords(b.relX, b.relZ, size.x, size.z, rotation);
+            const targetBlock = dim.getBlock({ x: origin.x + rotated.rx, y: origin.y + b.relY, z: origin.z + rotated.rz });
+            const container = targetBlock?.getComponent("minecraft:inventory")?.container;
+            if (!container) continue;
+            for (const saved of b.containerItems) {
+                if (saved.slot >= container.size) continue;
+                const item = new ItemStack(saved.typeId, saved.amount);
+                if (saved.nameTag) item.nameTag = saved.nameTag;
+                container.setItem(saved.slot, item);
+            }
+            restoredContainers++;
+        } catch (e) {}
+    }
+    let spawnedEntities = 0;
+    for (const saved of preview.entities ?? []) {
+        try {
+            const rotated = rotateRelCoords(Math.floor(saved.relX), Math.floor(saved.relZ), size.x, size.z, rotation);
+            const entity = dim.spawnEntity(saved.typeId, {
+                x: origin.x + rotated.rx + (saved.relX - Math.floor(saved.relX)),
+                y: origin.y + saved.relY,
+                z: origin.z + rotated.rz + (saved.relZ - Math.floor(saved.relZ))
+            });
+            try { entity.setRotation({ x: 0, y: saved.rotationY + rotation * 90 }); } catch (e) {}
+            if (saved.nameTag) entity.nameTag = saved.nameTag;
+            spawnedEntities++;
+        } catch (e) {}
+    }
+
+    player.sendMessage(`§a[系統] 已成功貼上結構！共放置 ${count} 個方塊、還原 ${restoredContainers} 個容器、${spawnedEntities} 個實體。`);
+    player.sendMessage(`§e若貼錯位置，可打開選單點擊「↩復原 (Undo) 上一次操作」。`);
 
     clearPlayerBorder(player.id);
     clearHologramEntities(player.id, player);
@@ -3337,7 +3406,7 @@ function checkContainerOrArea(player, targetBlock) {
         } catch (e) {}
     }
 
-    let reportText = "§1====================\n§q📦 §l物資缺料比對報告§r\n§1====================\n\n";
+    let reportText = "§1====================\n§q§l物資缺料比對報告§r\n§1====================\n\n";
     const missingItems = {};
     let totalMissing = 0;
 
@@ -3347,18 +3416,18 @@ function checkContainerOrArea(player, targetBlock) {
         const cleanName = typeId.replace("minecraft:", "");
 
         if (missing <= 0) {
-            reportText += `§a✔ ${cleanName}: 物資充足\n   §7├ 需求: ${formatItemAmount(reqAmount)} | 現有: ${formatItemAmount(totalHas)}\n\n`;
+            reportText += `§a${cleanName}: 物資充足\n   §7├ 需求: ${formatItemAmount(reqAmount)} | 現有: ${formatItemAmount(totalHas)}\n\n`;
         } else {
             missingItems[typeId] = missing;
             totalMissing += missing;
-            reportText += `§c✖ ${cleanName}: 缺少 ${formatItemAmount(missing)}\n   §7├ 需求: ${formatItemAmount(reqAmount)} | 現有: ${formatItemAmount(totalHas)}\n\n`;
+            reportText += `§c${cleanName}: 缺少 ${formatItemAmount(missing)}\n   §7├ 需求: ${formatItemAmount(reqAmount)} | 現有: ${formatItemAmount(totalHas)}\n\n`;
         }
     }
 
     if (totalMissing === 0) {
-        reportText += "§a🎉 當前持有物資完全足夠建造此區域！";
+        reportText += "§a當前持有物資完全足夠建造此區域！";
     } else {
-        reportText += `§e⚠️ 總共缺少: ${formatItemAmount(totalMissing)}`;
+        reportText += `§e總共缺少: ${formatItemAmount(totalMissing)}`;
     }
 
     const isOpUser = checkIsOp(player);
@@ -3366,8 +3435,8 @@ function checkContainerOrArea(player, targetBlock) {
     form.title("缺料比對結果");
     form.body(reportText);
     form.button("確定");
-    form.button("📢 發送報告到聊天室");
-    if (isOpUser) form.button("⚡ [OP] 一鍵補齊缺料物品");
+    form.button("發送報告到聊天室");
+    if (isOpUser) form.button("OP] 一鍵補齊缺料物品");
 
     safeShowForm(player, form, (res) => {
         if (res.selection === 1) {
@@ -3614,9 +3683,9 @@ function openExportCodeForm(player, chunkIndex = 0) {
     form.title("匯出投影代碼");
     form.body(`共 ${clip.blocks.length} 個方塊，代碼 ${code.length} 字，分成 ${chunkCount} 段（每段 ${BC_CODE_CHUNK_SIZE} 字）。\n` +
         "代碼太長一次複製會被截斷，請一段一段複製，依序貼到另一個世界的「匯入投影代碼」，貼完會自動匯入。也可以用轉換工具存成檔案。");
-    form.button(`🔤 顯示第 ${current + 1}/${chunkCount} 段（全選複製）`);
-    if (current > 0) form.button("⬅️ 上一段");
-    if (current + 1 < chunkCount) form.button("➡️ 下一段");
+    form.button(`顯示第 ${current + 1}/${chunkCount} 段（全選複製）`);
+    if (current > 0) form.button("上一段");
+    if (current + 1 < chunkCount) form.button("下一段");
     form.button("返回主選單");
     safeShowForm(player, form, (res) => {
         const labels = ["show",
@@ -3639,37 +3708,19 @@ function openExportCodeForm(player, chunkIndex = 0) {
     });
 }
 
-const bcImportPartials = new Map();
-
 function openImportCodeForm(player) {
-    const partial = bcImportPartials.get(player.id) ?? "";
     const form = new ModalFormData();
     form.title("匯入投影代碼");
-    form.textField(partial
-        ? `已收到 ${partial.length} 字，還沒完整，請貼上下一段（貼空白取消）`
-        : "貼上 BC1. 開頭的投影代碼；太長可以分段貼，貼完會自動匯入", "BC1....");
+    form.textField("一次貼上整段 BC1. 開頭的投影代碼，不限字數", "BC1....");
     safeShowForm(player, form, (res) => {
-        const chunk = String(res.formValues[0] ?? "").trim();
-        if (!chunk) {
-            bcImportPartials.delete(player.id);
-            return;
-        }
-        const code = partial + chunk;
+        const code = String(res.formValues[0] ?? "").replace(/\s+/g, "");
+        if (!code) return;
         try {
             const { blocks, size } = bcApplyImportedCode(player, code);
-            bcImportPartials.delete(player.id);
-            player.sendMessage(`§a[匯入] 成功！共 ${blocks.length} 個方塊（${size.x}×${size.y}×${size.z}）。`);
-            player.sendMessage("§e▶ 拿「選區工具」對目標位置右鍵，即可在這個世界放下投影；或在主選單手動輸入座標。");
+            player.sendMessage(`[匯入] 成功！共 ${blocks.length} 個方塊（${size.x}x${size.y}x${size.z}）。`);
+            player.sendMessage("拿「選區工具」對目標位置右鍵，即可在這個世界放下投影。");
         } catch (error) {
-            // 還沒貼完整就先存著，等下一段；開頭不對才直接報錯。
-            if (code.startsWith("BC1.") && chunk.length >= 100) {
-                bcImportPartials.set(player.id, code);
-                player.sendMessage(`§e[匯入] 已收到 ${code.length} 字，還不完整，請繼續貼下一段。`);
-                openImportCodeForm(player);
-            } else {
-                bcImportPartials.delete(player.id);
-                player.sendMessage(`§c[匯入失敗] ${error.message ?? error}`);
-            }
+            player.sendMessage(`[匯入失敗] 收到 ${code.length} 字，代碼不完整或格式錯誤：${error.message ?? error}`);
         }
     });
 }
@@ -3780,11 +3831,11 @@ function openProjectionLibrary(player) {
         : "還沒有存檔。先複製區域，再用主選單「存入投影存檔庫」。");
     const actions = [];
     for (const name of names) {
-        form.button(`📂 ${name}`);
+        form.button(`${name}`);
         actions.push({ type: "load", name });
     }
     for (const name of names) {
-        form.button(`🗑️ 刪除「${name}」`);
+        form.button(`刪除「${name}」`);
         actions.push({ type: "delete", name });
     }
     form.button("返回主選單");
@@ -3792,6 +3843,9 @@ function openProjectionLibrary(player) {
     safeShowForm(player, form, (res) => {
         const action = actions[res.selection];
         if (!action || action.type === "back") return openMainMenu(player);
+        if (action.type === "extra") {
+            return bcAddExtraPreview(player, action.name);
+        }
         if (action.type === "delete") {
             bcDeleteProjection(action.name);
             player.sendMessage(`§e[存檔] 已刪除「${action.name}」。`);
@@ -3809,105 +3863,171 @@ function openProjectionLibrary(player) {
 }
 
 // ==========================================
-// 結構檔存取 (StructureManager)
-// 存：把選區存成世界內的命名結構 (跨重啟保留)。
-// 載：把結構逐格讀進剪貼簿做投影，不必真的放置。
-// 跨世界：Windows 版用結構方塊 Export 匯出 .mcstructure，
-// 放進新世界行為包 structures/<namespace>/<name>.mcstructure 後，
-// 在這裡輸入 ID (namespace:name) 即可載入。
+// Litematica 功能：微移、鏡像、多投影、進度、驗證
 // ==========================================
-function bcStructureIdFromName(name) {
-    const cleaned = name.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_");
-    return `blockcounter:${cleaned || "projection"}`;
-}
+const playerExtraPreviews = new Map();
 
-function openSaveStructureForm(player) {
-    const sel = playerSelections.get(player.id);
-    if (!sel?.p1 || !sel?.p2) return player.sendMessage("§c[錯誤] 請先設定 P1 與 P2！");
-    const { minX, maxX, minY, maxY, minZ, maxZ } = getMinMax(sel.p1, sel.p2);
-    if (maxX - minX + 1 > 64 || maxZ - minZ + 1 > 64 || maxY - minY + 1 > 384) {
-        return player.sendMessage("§c[錯誤] 結構檔上限 64×384×64，這個選區太大了，請縮小或分段存。");
+function bcMirrorStates(states, axis) {
+    const out = { ...(states ?? {}) };
+    const flip = axis === "x"
+        ? { east: "west", west: "east" }
+        : { north: "south", south: "north" };
+    for (const key of Object.keys(out)) {
+        if (typeof out[key] === "string" && flip[out[key]]) out[key] = flip[out[key]];
     }
-    const form = new ModalFormData();
-    form.title("存成結構檔");
-    form.textField("結構名稱（英文小寫、數字、底線）", "例如：house1");
-    safeShowForm(player, form, (res) => {
-        const id = bcStructureIdFromName(String(res.formValues[0] ?? ""));
-        try {
-            world.structureManager.delete(id);
-            const structure = world.structureManager.createFromWorld(
-                id, player.dimension, sel.p1, sel.p2,
-                { includeEntities: false, saveMode: StructureSaveMode.World });
-            player.sendMessage(`§a[結構檔] 已存「${id}」（${structure.size.x}×${structure.size.y}×${structure.size.z}）。`);
-            player.sendMessage("§e跨世界用法：Windows 版用結構方塊 Export 匯出 .mcstructure，放進新世界行為包 structures/blockcounter/ 資料夾，在新世界輸入這個 ID 載入。");
-        } catch (error) {
-            player.sendMessage(`§c[結構檔失敗] ${error.message ?? error}`);
-        }
-    });
+    return out;
 }
 
-function bcLoadStructureToClipboard(player, id) {
-    const structure = world.structureManager.get(id);
-    if (!structure) throw new Error(`找不到結構「${id}」，確認 ID 正確且行為包已啟用`);
-    const blocks = [];
-    for (let x = 0; x < structure.size.x; x++) {
-        for (let y = 0; y < structure.size.y; y++) {
-            for (let z = 0; z < structure.size.z; z++) {
-                const permutation = structure.getBlockPermutation({ x, y, z });
-                if (!permutation || permutation.type.id === "minecraft:air") continue;
-                blocks.push({ relX: x, relY: y, relZ: z, typeId: permutation.type.id, permutation });
-            }
+function bcMirrorClipboard(player, axis) {
+    const clip = playerClipboards.get(player.id);
+    if (!clip) return player.sendMessage("[錯誤] 剪貼簿是空的！");
+    const anchor = clip.anchor ?? { x: 0, y: 0, z: 0 };
+    clip.blocks = clip.blocks.map((b) => {
+        const states = b.permutation ? bcMirrorStates(b.permutation.getAllStates(), axis) : b.states;
+        let permutation = null;
+        try { permutation = BlockPermutation.resolve(b.typeId, states); } catch (e) { permutation = b.permutation; }
+        return {
+            ...b,
+            relX: axis === "x" ? clip.size.x - 1 - 2 * anchor.x - b.relX : b.relX,
+            relZ: axis === "z" ? clip.size.z - 1 - 2 * anchor.z - b.relZ : b.relZ,
+            states, permutation
+        };
+    });
+    const preview = playerPreviews.get(player.id);
+    if (preview) {
+        preview.blocks = clip.blocks;
+        refreshHologramEntities(player, preview);
+    }
+    player.sendMessage(axis === "x" ? "[投影] 已左右鏡像翻轉。" : "[投影] 已前後鏡像翻轉。");
+}
+
+function bcNudgePreview(player, dx, dy, dz) {
+    const preview = playerPreviews.get(player.id);
+    if (!preview) return player.sendMessage("[錯誤] 還沒有投影，請先放下投影。");
+    preview.origin = { x: preview.origin.x + dx, y: preview.origin.y + dy, z: preview.origin.z + dz };
+    playerPreviews.set(player.id, preview);
+    refreshHologramEntities(player, preview);
+    player.sendMessage(`[投影] 已微移到 (${preview.origin.x}, ${preview.origin.y}, ${preview.origin.z})`);
+}
+
+function bcScanPreview(player) {
+    const preview = playerPreviews.get(player.id);
+    if (!preview) return null;
+    const { origin, size, blocks, rotation } = preview;
+    let correct = 0, wrong = 0, missing = 0;
+    const remaining = {};
+    const wrongPositions = [];
+    for (const b of blocks) {
+        const rotated = rotateRelCoords(b.relX, b.relZ, size.x, size.z, rotation);
+        const pos = { x: origin.x + rotated.rx, y: origin.y + b.relY, z: origin.z + rotated.rz };
+        let current = null;
+        try { current = player.dimension.getBlock(pos); } catch (e) {}
+        if (current && current.typeId === b.typeId) {
+            correct++;
+        } else if (!current || current.isAir) {
+            missing++;
+            remaining[b.typeId] = (remaining[b.typeId] ?? 0) + 1;
+        } else {
+            wrong++;
+            remaining[b.typeId] = (remaining[b.typeId] ?? 0) + 1;
+            if (wrongPositions.length < 200) wrongPositions.push(pos);
         }
     }
-    playerClipboards.set(player.id, {
-        size: { ...structure.size }, anchor: { x: 0, y: 0, z: 0 }, blocks
-    });
-    playerPreviews.delete(player.id);
-    clearHologramEntities(player.id, player);
-    return blocks;
+    return { total: blocks.length, correct, wrong, missing, remaining, wrongPositions };
 }
 
-function openLoadStructureMenu(player) {
-    let ids = [];
-    try { ids = world.structureManager.getWorldStructureIds(); } catch (e) {}
+function bcShowProgress(player, verify) {
+    const scan = bcScanPreview(player);
+    if (!scan) return player.sendMessage("[錯誤] 還沒有投影，請先放下投影。");
+    const percent = scan.total ? Math.floor(scan.correct / scan.total * 100) : 100;
+    const remainingText = Object.entries(scan.remaining)
+        .sort((a, b) => b[1] - a[1])
+        .map(([type, amount]) => `${getBlockDisplayName(type)} x ${amount}`)
+        .join("\n") || "無，全部完成";
     const form = new ActionFormData();
-    form.title("載入結構檔");
-    form.body(ids.length
-        ? `這個世界有 ${ids.length} 個結構，點名稱載入到剪貼簿做投影。\n行為包裡的 .mcstructure 用「輸入 ID 載入」。`
-        : "這個世界還沒有結構。用「輸入 ID 載入」載入行為包 structures 資料夾裡的 .mcstructure。");
-    const actions = [];
-    for (const id of ids) {
-        form.button(`🏠 ${id}`);
-        actions.push({ type: "load", id });
-    }
-    form.button("⌨️ 輸入 ID 載入（行為包結構檔）");
-    actions.push({ type: "manual" });
+    form.title(verify ? "放置驗證" : "建造進度");
+    form.body(`完成 ${scan.correct}/${scan.total}（${percent}%）\n還沒放：${scan.missing}，放錯：${scan.wrong}\n\n還需要：\n${remainingText}`);
+    form.button(verify ? "標出放錯位置（紅色粒子）" : "標出放錯位置（紅色粒子）");
     form.button("返回主選單");
-    actions.push({ type: "back" });
+    safeShowForm(player, form, (res) => {
+        if (res.selection === 0) {
+            for (const pos of scan.wrongPositions) {
+                spawnCustomParticle(player.dimension, "minecraft:redstone_wire_dust_particle",
+                    pos.x + 0.5, pos.y + 0.5, pos.z + 0.5);
+            }
+            player.sendMessage(`[驗證] 已標出 ${scan.wrongPositions.length} 個放錯位置。`);
+        } else {
+            openMainMenu(player);
+        }
+    });
+}
+
+function bcAddExtraPreview(player, name) {
+    const code = bcLoadProjectionCode(name);
+    if (!code) return player.sendMessage("[錯誤] 找不到存檔資料。");
+    try {
+        const decoded = decodeCodeToClipboard(code);
+        const blocks = decoded.blocks.map((block) => {
+            let permutation = null;
+            try { permutation = BlockPermutation.resolve(block.typeId, block.states); }
+            catch (e) { try { permutation = BlockPermutation.resolve(block.typeId); } catch (e2) {} }
+            return { ...block, permutation };
+        });
+        const extras = playerExtraPreviews.get(player.id) ?? [];
+        extras.push({
+            name,
+            preview: {
+                origin: { x: Math.floor(player.location.x), y: Math.floor(player.location.y), z: Math.floor(player.location.z) },
+                size: decoded.size, anchor: decoded.anchor, blocks, rotation: 0, layerFilter: -1
+            }
+        });
+        playerExtraPreviews.set(player.id, extras);
+        const main = playerPreviews.get(player.id);
+        if (main) refreshHologramEntities(player, main);
+        else bcRefreshExtraPreviews(player);
+        player.sendMessage(`[多投影] 已同時顯示「${name}」（共 ${extras.length} 個附加投影），位置在你腳下。`);
+    } catch (error) {
+        player.sendMessage(`[多投影失敗] ${error.message ?? error}`);
+    }
+}
+
+function bcRefreshExtraPreviews(player) {
+    const extras = playerExtraPreviews.get(player.id) ?? [];
+    for (const extra of extras) {
+        refreshHologramEntities(player, extra.preview, { clearFirst: false });
+    }
+}
+
+function bcClearExtraPreviews(player) {
+    playerExtraPreviews.delete(player.id);
+    const main = playerPreviews.get(player.id);
+    if (main) refreshHologramEntities(player, main);
+    else clearHologramEntities(player.id, player);
+    player.sendMessage("[多投影] 已清除所有附加投影。");
+}
+
+function openProjectionAdjustMenu(player) {
+    const form = new ActionFormData();
+    form.title("投影微調與驗證");
+    form.body("微移投影位置、鏡像翻轉、查看建造進度與驗證放錯的方塊。");
+    const actions = [
+        ["往東移 1 格", () => bcNudgePreview(player, 1, 0, 0)],
+        ["往西移 1 格", () => bcNudgePreview(player, -1, 0, 0)],
+        ["往南移 1 格", () => bcNudgePreview(player, 0, 0, 1)],
+        ["往北移 1 格", () => bcNudgePreview(player, 0, 0, -1)],
+        ["往上移 1 格", () => bcNudgePreview(player, 0, 1, 0)],
+        ["往下移 1 格", () => bcNudgePreview(player, 0, -1, 0)],
+        ["左右鏡像翻轉", () => bcMirrorClipboard(player, "x")],
+        ["前後鏡像翻轉", () => bcMirrorClipboard(player, "z")],
+        ["建造進度與剩餘材料", () => bcShowProgress(player, false)],
+        ["放置驗證（標出放錯）", () => bcShowProgress(player, true)],
+        ["清除附加投影", () => bcClearExtraPreviews(player)],
+        ["返回主選單", () => openMainMenu(player)]
+    ];
+    for (const [label] of actions) form.button(label);
     safeShowForm(player, form, (res) => {
         const action = actions[res.selection];
-        if (!action || action.type === "back") return openMainMenu(player);
-        if (action.type === "manual") {
-            const input = new ModalFormData();
-            input.title("輸入結構 ID");
-            input.textField("結構 ID（namespace:name）", "例如：blockcounter:house1");
-            return safeShowForm(player, input, (inputRes) => {
-                const id = String(inputRes.formValues[0] ?? "").trim();
-                if (!id) return;
-                try {
-                    const blocks = bcLoadStructureToClipboard(player, id);
-                    player.sendMessage(`§a[結構檔] 已載入「${id}」共 ${blocks.length} 個方塊，拿選區工具右鍵目標位置放下投影。`);
-                } catch (error) {
-                    player.sendMessage(`§c[載入失敗] ${error.message ?? error}`);
-                }
-            });
-        }
-        try {
-            const blocks = bcLoadStructureToClipboard(player, action.id);
-            player.sendMessage(`§a[結構檔] 已載入「${action.id}」共 ${blocks.length} 個方塊，拿選區工具右鍵目標位置放下投影。`);
-        } catch (error) {
-            player.sendMessage(`§c[載入失敗] ${error.message ?? error}`);
-        }
+        if (action) action[1]();
     });
 }
 
@@ -3932,7 +4052,7 @@ function openMainMenu(player) {
     const actions = [];
 
     actions.push({
-        label: "📊 方塊統計與分層檢視",
+        label: "方塊統計與分層檢視",
         run: () => {
             if (!sel.p1 || !sel.p2) return player.sendMessage("§c[錯誤] 請先設定 P1 與 P2！");
             countBlocks(player, sel.p1, sel.p2);
@@ -3940,7 +4060,7 @@ function openMainMenu(player) {
     });
 
     actions.push({
-        label: "📋 複製目前區域",
+        label: "複製目前區域",
         run: () => {
             if (!sel.p1 || !sel.p2) return player.sendMessage("§c[錯誤] 請先設定 P1 與 P2！");
             copyArea(player, sel.p1, sel.p2);
@@ -3949,82 +4069,78 @@ function openMainMenu(player) {
 
     if (clip) {
         actions.push({
-            label: "📍 手動輸入放置起點座標",
+            label: "手動輸入放置起點座標",
             run: () => openPlacementCoordForm(player)
         });
         actions.push({
-            label: `🔄 旋轉投影角度 (目前 ${rotText})`,
+            label: `旋轉投影角度 (目前 ${rotText})`,
             run: () => rotatePreviewInPlace(player, preview)
         });
     }
 
     if (preview) {
         actions.push({
-            label: "🥞 切換分層顯示 (Layer Mode)",
+            label: "切換分層顯示 (Layer Mode)",
             run: () => openLayerSelectMenu(player, preview)
         });
         actions.push({
-            label: "✨ 一鍵貼上/建置結構",
+            label: "一鍵貼上/建置結構",
             run: () => pasteStructure(player)
         });
         actions.push({
-            label: "🧱 生存模式：用背包材料建造 (由下而上)",
+            label: "生存模式：用背包材料建造 (由下而上)",
             run: () => buildFromInventoryBottomUp(player, preview)
         });
     }
 
     if (hasUndo) {
         actions.push({
-            label: "↩️ 復原 (Undo) 上一次貼上/編輯",
+            label: "復原 (Undo) 上一次貼上/編輯",
             run: () => performUndo(player)
         });
     }
 
     if (clip) {
         actions.push({
-            label: "📤 匯出投影代碼（跨世界搬移）",
+            label: "匯出投影代碼（跨世界搬移）",
             run: () => openExportCodeForm(player)
         });
     }
     actions.push({
-        label: "📥 匯入投影代碼（貼上 BC1. 代碼）",
+        label: "匯入投影代碼（貼上 BC1. 代碼）",
         run: () => openImportCodeForm(player)
     });
     if (clip) {
         actions.push({
-            label: "💾 存入投影存檔庫（這個世界）",
+            label: "存入投影存檔庫（這個世界）",
             run: () => openSaveProjectionForm(player)
         });
     }
     actions.push({
-        label: "📂 投影存檔庫",
+        label: "投影存檔庫",
         run: () => openProjectionLibrary(player)
     });
     actions.push({
-        label: "🏠 存成結構檔（選區）",
-        run: () => openSaveStructureForm(player)
+        label: "投影微調、鏡像、進度與驗證",
+        run: () => openProjectionAdjustMenu(player)
     });
     actions.push({
-        label: "🏠 載入結構檔做投影",
-        run: () => openLoadStructureMenu(player)
-    });
-    actions.push({
-        label: "⚙️ 自訂過濾方塊清單",
+        label: "自訂過濾方塊清單",
         run: () => openFilterMenu(player)
     });
     actions.push({
-        label: "✏️ 手動修改座標",
+        label: "手動修改座標",
         run: () => openCoordForm(player, sel.p1 || { x: 0, y: 0, z: 0 }, sel.p2 || { x: 0, y: 0, z: 0 })
     });
     actions.push({
-        label: "🛠️ 區域編輯 (清空/填滿/替換)",
+        label: "區域編輯 (清空/填滿/替換)",
         run: () => {
             if (!sel.p1 || !sel.p2) return player.sendMessage("§c[錯誤] 請先設定 P1 與 P2！");
             openAreaEditForm(player, sel.p1, sel.p2);
         }
     });
     actions.push({
-        label: "🗑️ 清除選區與投影",
+        label: "清除選區與投影",
         run: () => {
             playerSelections.delete(player.id);
             playerClipboards.delete(player.id);
@@ -4096,12 +4212,12 @@ function openPlacementCoordForm(player) {
 
 // ==========================================
 // 格狀介面 (JSON UI)：統計結果與方塊選取共用
-// 資源包 ui/bc_grid.json 把帶標記的表單畫成 9x6 格子，
-// 圖示右下角顯示數量/✓，下方顯示中文名稱。
+// 資源包 ui/bc_grid.json 把帶標記的表單畫成 12x5 格子，
+// 圖示右下角顯示數量/，下方顯示中文名稱。
 // 按鈕文字協定：§b§c§r + 6 字元標籤 + 中文名稱
 // ==========================================
 const BC_GRID_MARKER = "§b§c§g§r";
-const BC_GRID_PAGE_SIZE = 54;
+const BC_GRID_PAGE_SIZE = 60;
 
 function bcGridButtonText(label, name) {
     return `§b§c§r${String(label ?? "").padStart(6, " ")}${name}`;
@@ -4190,7 +4306,7 @@ function openRegionBlockIconPicker(player, total, counts, layerCounts, info, que
 
     const items = pageIds.map((id) => ({
         name: getBlockDisplayName(id),
-        label: filterList.includes(id) ? "✓" : String(counts[id]),
+        label: filterList.includes(id) ? "" : String(counts[id]),
         icon: getBlockIconPath(id),
         action: { type: "block", id }
     }));
@@ -4200,7 +4316,7 @@ function openRegionBlockIconPicker(player, total, counts, layerCounts, info, que
     nav.push({ label: "返回統計", action: { type: "back" } });
 
     openGridForm(player, "選取範圍方塊",
-        `搜尋：${query || "全部"}｜${matchingIds.length} 種｜第 ${currentPage + 1}/${pageCount} 頁｜點格子加入過濾，✓ 已排除`,
+        `搜尋：${query || "全部"}｜${matchingIds.length} 種｜第 ${currentPage + 1}/${pageCount} 頁｜點格子加入過濾，已排除`,
         items, nav, (action) => {
             if (action.type === "search") {
                 const searchForm = new ModalFormData();
@@ -4235,17 +4351,17 @@ function openLayerSelectMenu(player, preview) {
     const maxLayer = preview.size.y - 1;
 
     let statusText = currentLayer === -1 
-        ? "🌐 當前狀態：§a顯示全部層級 (All Layers)§r" 
-        : `🥞 當前狀態：§e僅顯示第 ${currentLayer + 1} 層 / 共 ${preview.size.y} 層 (Y + ${currentLayer})§r`;
+        ? "當前狀態：§a顯示全部層級 (All Layers)§r" 
+        : `當前狀態：§e僅顯示第 ${currentLayer + 1} 層 / 共 ${preview.size.y} 層 (Y + ${currentLayer})§r`;
 
     const form = new ActionFormData();
     form.title("分層顯示設定");
     form.body(`${statusText}\n\n請點擊下方按鈕進行調整：`);
 
-    form.button("⬆️ 向上一層");
-    form.button("⬇️ 向下一層");
-    form.button(currentLayer === -1 ? "🔲 切換為：單層顯示 (第 1 層)" : "🌐 切換為：顯示全部");
-    form.button("❌ 關閉選單");
+    form.button("向上一層");
+    form.button("向下一層");
+    form.button(currentLayer === -1 ? "切換為：單層顯示 (第 1 層)" : "切換為：顯示全部");
+    form.button("關閉選單");
 
     safeShowForm(player, form, (res) => {
         const btnIndex = res.selection;
@@ -4269,7 +4385,7 @@ function openLayerSelectMenu(player, preview) {
 
 function openFilterMenu(player) {
     const filterList = getPlayerFilterList(player.id);
-    let body = "🚫 §l當前過濾不統計的方塊：§r\n--------------------\n";
+    let body = "§l當前過濾不統計的方塊：§r\n--------------------\n";
     filterList.forEach((id, index) => {
         body += `${index + 1}. ${getBlockDisplayName(id)}\n`;
     });
@@ -4277,11 +4393,11 @@ function openFilterMenu(player) {
     const form = new ActionFormData();
     form.title("設定過濾方塊");
     form.body(body);
-    form.button("➕ 新增過濾方塊");
-    form.button("📚 原版圖示物品籃選取");
-    form.button("🧪 稽核所有可用方塊材質");
-    form.button("➖ 移除過濾方塊");
-    form.button("🔄 重置為預設清單");
+    form.button("新增過濾方塊");
+    form.button("原版圖示物品籃選取");
+    form.button("稽核所有可用方塊材質");
+    form.button("移除過濾方塊");
+    form.button("重置為預設清單");
     form.button("返回主選單");
 
     safeShowForm(player, form, (res) => {
@@ -4354,7 +4470,7 @@ function openBlockFilterPicker(player, query = "", page = 0) {
 
     const items = pageIds.map((id) => ({
         name: getBlockDisplayName(id),
-        label: filterList.includes(id) ? "✓" : "",
+        label: filterList.includes(id) ? "" : "",
         icon: getBlockIconPath(id),
         action: { type: "block", id }
     }));
@@ -4364,7 +4480,7 @@ function openBlockFilterPicker(player, query = "", page = 0) {
     nav.push({ label: "返回設定", action: { type: "back" } });
 
     openGridForm(player, "選取要排除的方塊",
-        `搜尋：${query || "全部方塊"}｜${matchingIds.length} 個｜第 ${currentPage + 1}/${pageCount} 頁｜點格子切換，✓ 已排除`,
+        `搜尋：${query || "全部方塊"}｜${matchingIds.length} 個｜第 ${currentPage + 1}/${pageCount} 頁｜點格子切換，已排除`,
         items, nav, (action) => {
             if (action.type === "search") {
                 const searchForm = new ModalFormData();
@@ -4464,11 +4580,11 @@ function showLayerResult(player, layerCounts, info) {
 
 function openAreaEditForm(player, p1, p2) {
     const form = new ActionFormData();
-    form.title("🛠️ 區域編輯工具");
+    form.title("區域編輯工具");
     form.body("警告：此操作將會直接變更世界中的方塊！");
-    form.button("🗑️ 清空選區 (清為空氣)");
-    form.button("🧱 填滿選區 (Fill)");
-    form.button("🔄 替換特定方塊 (Replace)");
+    form.button("清空選區 (清為空氣)");
+    form.button("填滿選區 (Fill)");
+    form.button("替換特定方塊 (Replace)");
 
     safeShowForm(player, form, (res) => {
         if (res.selection === 0) {
@@ -4530,7 +4646,7 @@ function executeFill(player, p1, p2, blockTypeId) {
         }
     }
     player.sendMessage(`§a[系統] 已將 ${count} 個方塊設定為 ${blockTypeId}！`);
-    player.sendMessage(`§e💡 可在主選單點擊「↩️ 復原 (Undo)」復原此操作。`);
+    player.sendMessage(`§e可在主選單點擊「↩復原 (Undo)」復原此操作。`);
 }
 
 function executeReplace(player, p1, p2, targetId, newId) {
@@ -4555,7 +4671,7 @@ function executeReplace(player, p1, p2, targetId, newId) {
         }
     }
     player.sendMessage(`§a[系統] 已將 ${count} 個 ${targetId} 替換為 ${newId}！`);
-    player.sendMessage(`§e💡 可在主選單點擊「↩️ 復原 (Undo)」復原此操作。`);
+    player.sendMessage(`§e可在主選單點擊「↩復原 (Undo)」復原此操作。`);
 }
 
 function openCoordForm(player, p1, p2) {

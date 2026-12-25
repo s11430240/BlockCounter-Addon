@@ -21,8 +21,8 @@
         "container": {
           "type": "panel",
           "size": [
-            232,
-            196
+            304,
+            184
           ],
           "anchor_from": "center",
           "anchor_to": "center",
@@ -32,8 +32,8 @@
                 "type": "image",
                 "texture": "textures/ui/dialog_background_opaque",
                 "size": [
-                  232,
-                  196
+                  304,
+                  184
                 ],
                 "layer": 0
               }
@@ -42,12 +42,17 @@
               "title": {
                 "type": "label",
                 "layer": 5,
-                "anchor_from": "top_middle",
-                "anchor_to": "top_middle",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
                 "offset": [
                   0,
                   4
                 ],
+                "size": [
+                  304,
+                  14
+                ],
+                "text_alignment": "center",
                 "font_size": "normal",
                 "color": [
                   0.2,
@@ -71,12 +76,17 @@
               "body": {
                 "type": "label",
                 "layer": 5,
-                "anchor_from": "top_middle",
-                "anchor_to": "top_middle",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
                 "offset": [
                   0,
-                  16
+                  18
                 ],
+                "size": [
+                  304,
+                  10
+                ],
+                "text_alignment": "center",
                 "font_size": "small",
                 "color": [
                   0.3,
@@ -84,11 +94,6 @@
                   0.3
                 ],
                 "text": "#form_text",
-                "size": [
-                  224,
-                  10
-                ],
-                "text_alignment": "center",
                 "bindings": [
                   {
                     "binding_name": "#form_text"
@@ -101,14 +106,14 @@
                 "type": "collection_panel",
                 "collection_name": "form_buttons",
                 "size": [
-                  216,
-                  144
+                  288,
+                  120
                 ],
-                "anchor_from": "top_middle",
-                "anchor_to": "top_middle",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
                 "offset": [
-                  0,
-                  28
+                  8,
+                  30
                 ],
                 "layer": 2,
                 "controls": [
@@ -197,8 +202,8 @@
                     "slot_9@bc_grid.slot": {
                       "collection_index": 9,
                       "offset": [
-                        0,
-                        24
+                        216,
+                        0
                       ]
                     }
                   },
@@ -206,8 +211,8 @@
                     "slot_10@bc_grid.slot": {
                       "collection_index": 10,
                       "offset": [
-                        24,
-                        24
+                        240,
+                        0
                       ]
                     }
                   },
@@ -215,8 +220,8 @@
                     "slot_11@bc_grid.slot": {
                       "collection_index": 11,
                       "offset": [
-                        48,
-                        24
+                        264,
+                        0
                       ]
                     }
                   },
@@ -224,7 +229,7 @@
                     "slot_12@bc_grid.slot": {
                       "collection_index": 12,
                       "offset": [
-                        72,
+                        0,
                         24
                       ]
                     }
@@ -233,7 +238,7 @@
                     "slot_13@bc_grid.slot": {
                       "collection_index": 13,
                       "offset": [
-                        96,
+                        24,
                         24
                       ]
                     }
@@ -242,7 +247,7 @@
                     "slot_14@bc_grid.slot": {
                       "collection_index": 14,
                       "offset": [
-                        120,
+                        48,
                         24
                       ]
                     }
@@ -251,7 +256,7 @@
                     "slot_15@bc_grid.slot": {
                       "collection_index": 15,
                       "offset": [
-                        144,
+                        72,
                         24
                       ]
                     }
@@ -260,7 +265,7 @@
                     "slot_16@bc_grid.slot": {
                       "collection_index": 16,
                       "offset": [
-                        168,
+                        96,
                         24
                       ]
                     }
@@ -269,7 +274,7 @@
                     "slot_17@bc_grid.slot": {
                       "collection_index": 17,
                       "offset": [
-                        192,
+                        120,
                         24
                       ]
                     }
@@ -278,8 +283,8 @@
                     "slot_18@bc_grid.slot": {
                       "collection_index": 18,
                       "offset": [
-                        0,
-                        48
+                        144,
+                        24
                       ]
                     }
                   },
@@ -287,8 +292,8 @@
                     "slot_19@bc_grid.slot": {
                       "collection_index": 19,
                       "offset": [
-                        24,
-                        48
+                        168,
+                        24
                       ]
                     }
                   },
@@ -296,8 +301,8 @@
                     "slot_20@bc_grid.slot": {
                       "collection_index": 20,
                       "offset": [
-                        48,
-                        48
+                        192,
+                        24
                       ]
                     }
                   },
@@ -305,8 +310,8 @@
                     "slot_21@bc_grid.slot": {
                       "collection_index": 21,
                       "offset": [
-                        72,
-                        48
+                        216,
+                        24
                       ]
                     }
                   },
@@ -314,8 +319,8 @@
                     "slot_22@bc_grid.slot": {
                       "collection_index": 22,
                       "offset": [
-                        96,
-                        48
+                        240,
+                        24
                       ]
                     }
                   },
@@ -323,8 +328,8 @@
                     "slot_23@bc_grid.slot": {
                       "collection_index": 23,
                       "offset": [
-                        120,
-                        48
+                        264,
+                        24
                       ]
                     }
                   },
@@ -332,7 +337,7 @@
                     "slot_24@bc_grid.slot": {
                       "collection_index": 24,
                       "offset": [
-                        144,
+                        0,
                         48
                       ]
                     }
@@ -341,7 +346,7 @@
                     "slot_25@bc_grid.slot": {
                       "collection_index": 25,
                       "offset": [
-                        168,
+                        24,
                         48
                       ]
                     }
@@ -350,7 +355,7 @@
                     "slot_26@bc_grid.slot": {
                       "collection_index": 26,
                       "offset": [
-                        192,
+                        48,
                         48
                       ]
                     }
@@ -359,8 +364,8 @@
                     "slot_27@bc_grid.slot": {
                       "collection_index": 27,
                       "offset": [
-                        0,
-                        72
+                        72,
+                        48
                       ]
                     }
                   },
@@ -368,8 +373,8 @@
                     "slot_28@bc_grid.slot": {
                       "collection_index": 28,
                       "offset": [
-                        24,
-                        72
+                        96,
+                        48
                       ]
                     }
                   },
@@ -377,8 +382,8 @@
                     "slot_29@bc_grid.slot": {
                       "collection_index": 29,
                       "offset": [
-                        48,
-                        72
+                        120,
+                        48
                       ]
                     }
                   },
@@ -386,8 +391,8 @@
                     "slot_30@bc_grid.slot": {
                       "collection_index": 30,
                       "offset": [
-                        72,
-                        72
+                        144,
+                        48
                       ]
                     }
                   },
@@ -395,8 +400,8 @@
                     "slot_31@bc_grid.slot": {
                       "collection_index": 31,
                       "offset": [
-                        96,
-                        72
+                        168,
+                        48
                       ]
                     }
                   },
@@ -404,8 +409,8 @@
                     "slot_32@bc_grid.slot": {
                       "collection_index": 32,
                       "offset": [
-                        120,
-                        72
+                        192,
+                        48
                       ]
                     }
                   },
@@ -413,8 +418,8 @@
                     "slot_33@bc_grid.slot": {
                       "collection_index": 33,
                       "offset": [
-                        144,
-                        72
+                        216,
+                        48
                       ]
                     }
                   },
@@ -422,8 +427,8 @@
                     "slot_34@bc_grid.slot": {
                       "collection_index": 34,
                       "offset": [
-                        168,
-                        72
+                        240,
+                        48
                       ]
                     }
                   },
@@ -431,8 +436,8 @@
                     "slot_35@bc_grid.slot": {
                       "collection_index": 35,
                       "offset": [
-                        192,
-                        72
+                        264,
+                        48
                       ]
                     }
                   },
@@ -441,7 +446,7 @@
                       "collection_index": 36,
                       "offset": [
                         0,
-                        96
+                        72
                       ]
                     }
                   },
@@ -450,7 +455,7 @@
                       "collection_index": 37,
                       "offset": [
                         24,
-                        96
+                        72
                       ]
                     }
                   },
@@ -459,7 +464,7 @@
                       "collection_index": 38,
                       "offset": [
                         48,
-                        96
+                        72
                       ]
                     }
                   },
@@ -468,7 +473,7 @@
                       "collection_index": 39,
                       "offset": [
                         72,
-                        96
+                        72
                       ]
                     }
                   },
@@ -477,7 +482,7 @@
                       "collection_index": 40,
                       "offset": [
                         96,
-                        96
+                        72
                       ]
                     }
                   },
@@ -486,7 +491,7 @@
                       "collection_index": 41,
                       "offset": [
                         120,
-                        96
+                        72
                       ]
                     }
                   },
@@ -495,7 +500,7 @@
                       "collection_index": 42,
                       "offset": [
                         144,
-                        96
+                        72
                       ]
                     }
                   },
@@ -504,7 +509,7 @@
                       "collection_index": 43,
                       "offset": [
                         168,
-                        96
+                        72
                       ]
                     }
                   },
@@ -513,7 +518,7 @@
                       "collection_index": 44,
                       "offset": [
                         192,
-                        96
+                        72
                       ]
                     }
                   },
@@ -521,8 +526,8 @@
                     "slot_45@bc_grid.slot": {
                       "collection_index": 45,
                       "offset": [
-                        0,
-                        120
+                        216,
+                        72
                       ]
                     }
                   },
@@ -530,8 +535,8 @@
                     "slot_46@bc_grid.slot": {
                       "collection_index": 46,
                       "offset": [
-                        24,
-                        120
+                        240,
+                        72
                       ]
                     }
                   },
@@ -539,8 +544,8 @@
                     "slot_47@bc_grid.slot": {
                       "collection_index": 47,
                       "offset": [
-                        48,
-                        120
+                        264,
+                        72
                       ]
                     }
                   },
@@ -548,8 +553,8 @@
                     "slot_48@bc_grid.slot": {
                       "collection_index": 48,
                       "offset": [
-                        72,
-                        120
+                        0,
+                        96
                       ]
                     }
                   },
@@ -557,8 +562,8 @@
                     "slot_49@bc_grid.slot": {
                       "collection_index": 49,
                       "offset": [
-                        96,
-                        120
+                        24,
+                        96
                       ]
                     }
                   },
@@ -566,8 +571,8 @@
                     "slot_50@bc_grid.slot": {
                       "collection_index": 50,
                       "offset": [
-                        120,
-                        120
+                        48,
+                        96
                       ]
                     }
                   },
@@ -575,8 +580,8 @@
                     "slot_51@bc_grid.slot": {
                       "collection_index": 51,
                       "offset": [
-                        144,
-                        120
+                        72,
+                        96
                       ]
                     }
                   },
@@ -584,8 +589,8 @@
                     "slot_52@bc_grid.slot": {
                       "collection_index": 52,
                       "offset": [
-                        168,
-                        120
+                        96,
+                        96
                       ]
                     }
                   },
@@ -593,8 +598,62 @@
                     "slot_53@bc_grid.slot": {
                       "collection_index": 53,
                       "offset": [
+                        120,
+                        96
+                      ]
+                    }
+                  },
+                  {
+                    "slot_54@bc_grid.slot": {
+                      "collection_index": 54,
+                      "offset": [
+                        144,
+                        96
+                      ]
+                    }
+                  },
+                  {
+                    "slot_55@bc_grid.slot": {
+                      "collection_index": 55,
+                      "offset": [
+                        168,
+                        96
+                      ]
+                    }
+                  },
+                  {
+                    "slot_56@bc_grid.slot": {
+                      "collection_index": 56,
+                      "offset": [
                         192,
-                        120
+                        96
+                      ]
+                    }
+                  },
+                  {
+                    "slot_57@bc_grid.slot": {
+                      "collection_index": 57,
+                      "offset": [
+                        216,
+                        96
+                      ]
+                    }
+                  },
+                  {
+                    "slot_58@bc_grid.slot": {
+                      "collection_index": 58,
+                      "offset": [
+                        240,
+                        96
+                      ]
+                    }
+                  },
+                  {
+                    "slot_59@bc_grid.slot": {
+                      "collection_index": 59,
+                      "offset": [
+                        264,
+                        96
                       ]
                     }
                   }
@@ -606,20 +665,20 @@
                 "type": "collection_panel",
                 "collection_name": "form_buttons",
                 "size": [
-                  216,
+                  304,
                   18
                 ],
-                "anchor_from": "bottom_middle",
-                "anchor_to": "bottom_middle",
+                "anchor_from": "top_left",
+                "anchor_to": "top_left",
                 "offset": [
-                  0,
-                  -4
+                  8,
+                  162
                 ],
                 "layer": 2,
                 "controls": [
                   {
                     "nav_0@bc_grid.nav_button": {
-                      "collection_index": 54,
+                      "collection_index": 60,
                       "offset": [
                         0,
                         0
@@ -628,63 +687,63 @@
                   },
                   {
                     "nav_1@bc_grid.nav_button": {
-                      "collection_index": 55,
+                      "collection_index": 61,
                       "offset": [
-                        27,
+                        38,
                         0
                       ]
                     }
                   },
                   {
                     "nav_2@bc_grid.nav_button": {
-                      "collection_index": 56,
+                      "collection_index": 62,
                       "offset": [
-                        54,
+                        76,
                         0
                       ]
                     }
                   },
                   {
                     "nav_3@bc_grid.nav_button": {
-                      "collection_index": 57,
+                      "collection_index": 63,
                       "offset": [
-                        81,
+                        114,
                         0
                       ]
                     }
                   },
                   {
                     "nav_4@bc_grid.nav_button": {
-                      "collection_index": 58,
+                      "collection_index": 64,
                       "offset": [
-                        108,
+                        152,
                         0
                       ]
                     }
                   },
                   {
                     "nav_5@bc_grid.nav_button": {
-                      "collection_index": 59,
+                      "collection_index": 65,
                       "offset": [
-                        135,
+                        190,
                         0
                       ]
                     }
                   },
                   {
                     "nav_6@bc_grid.nav_button": {
-                      "collection_index": 60,
+                      "collection_index": 66,
                       "offset": [
-                        162,
+                        228,
                         0
                       ]
                     }
                   },
                   {
                     "nav_7@bc_grid.nav_button": {
-                      "collection_index": 61,
+                      "collection_index": 67,
                       "offset": [
-                        189,
+                        266,
                         0
                       ]
                     }
@@ -705,14 +764,22 @@
     ],
     "controls": [
       {
-        "bg": {
-          "type": "image",
-          "texture": "textures/ui/slot_background",
+        "btn@common_buttons.light_text_button": {
+          "$pressed_button_name": "button.form_button_click",
+          "$button_text": "#null",
+          "$button_text_binding_type": "collection",
+          "$button_text_grid_collection_name": "form_buttons",
           "size": [
             24,
             24
           ],
-          "layer": 1
+          "layer": 1,
+          "bindings": [
+            {
+              "binding_type": "collection_details",
+              "binding_collection_name": "form_buttons"
+            }
+          ]
         }
       },
       {
@@ -722,11 +789,11 @@
             16,
             16
           ],
-          "layer": 2,
-          "anchor_from": "top_middle",
-          "anchor_to": "top_middle",
+          "layer": 10,
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
           "offset": [
-            0,
+            4,
             0
           ],
           "bindings": [
@@ -753,7 +820,7 @@
       {
         "count": {
           "type": "label",
-          "layer": 4,
+          "layer": 11,
           "text": "#bc_count",
           "font_size": "small",
           "color": [
@@ -761,12 +828,17 @@
             1,
             0.4
           ],
-          "anchor_from": "top_right",
-          "anchor_to": "top_right",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
           "offset": [
-            0,
+            10,
             7
           ],
+          "size": [
+            14,
+            8
+          ],
+          "text_alignment": "right",
           "bindings": [
             {
               "binding_name": "#form_button_text",
@@ -784,7 +856,7 @@
       {
         "name": {
           "type": "label",
-          "layer": 4,
+          "layer": 11,
           "text": "#bc_name",
           "font_size": "small",
           "color": [
@@ -792,11 +864,11 @@
             0.15,
             0.15
           ],
-          "anchor_from": "bottom_middle",
-          "anchor_to": "bottom_middle",
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
           "offset": [
             0,
-            0
+            16
           ],
           "size": [
             24,
@@ -813,25 +885,6 @@
               "binding_type": "view",
               "source_property_name": "(#form_button_text - ('%.12s' * #form_button_text))",
               "target_property_name": "#bc_name"
-            }
-          ]
-        }
-      },
-      {
-        "btn@common_buttons.light_text_button": {
-          "$pressed_button_name": "button.form_button_click",
-          "$button_text": "#null",
-          "$button_text_binding_type": "collection",
-          "$button_text_grid_collection_name": "form_buttons",
-          "size": [
-            24,
-            24
-          ],
-          "layer": 3,
-          "bindings": [
-            {
-              "binding_type": "collection_details",
-              "binding_collection_name": "form_buttons"
             }
           ]
         }
@@ -853,48 +906,10 @@
   "nav_button": {
     "type": "panel",
     "size": [
-      27,
+      38,
       18
     ],
     "controls": [
-      {
-        "bg": {
-          "type": "image",
-          "texture": "textures/ui/button_borderless_light",
-          "size": [
-            27,
-            18
-          ],
-          "layer": 1
-        }
-      },
-      {
-        "label": {
-          "type": "label",
-          "layer": 4,
-          "text": "#form_button_text",
-          "font_size": "small",
-          "color": [
-            0.15,
-            0.15,
-            0.15
-          ],
-          "anchor_from": "center",
-          "anchor_to": "center",
-          "size": [
-            27,
-            10
-          ],
-          "text_alignment": "center",
-          "bindings": [
-            {
-              "binding_name": "#form_button_text",
-              "binding_type": "collection",
-              "binding_collection_name": "form_buttons"
-            }
-          ]
-        }
-      },
       {
         "btn@common_buttons.light_text_button": {
           "$pressed_button_name": "button.form_button_click",
@@ -902,13 +917,44 @@
           "$button_text_binding_type": "collection",
           "$button_text_grid_collection_name": "form_buttons",
           "size": [
-            27,
+            38,
             18
           ],
-          "layer": 3,
+          "layer": 1,
           "bindings": [
             {
               "binding_type": "collection_details",
+              "binding_collection_name": "form_buttons"
+            }
+          ]
+        }
+      },
+      {
+        "label": {
+          "type": "label",
+          "layer": 10,
+          "text": "#form_button_text",
+          "font_size": "small",
+          "color": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "anchor_from": "top_left",
+          "anchor_to": "top_left",
+          "offset": [
+            0,
+            4
+          ],
+          "size": [
+            38,
+            10
+          ],
+          "text_alignment": "center",
+          "bindings": [
+            {
+              "binding_name": "#form_button_text",
+              "binding_type": "collection",
               "binding_collection_name": "form_buttons"
             }
           ]
