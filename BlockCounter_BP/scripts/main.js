@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.9";
+const BLOCKCOUNTER_VERSION = "1.4.10";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -641,12 +641,36 @@ const BLOCK_TEXTURE_TABLE = [
     [578, ["minecraft:dead_bubble_coral"]],
     [579, ["minecraft:dead_fire_coral"]],
     [580, ["minecraft:dead_horn_coral"]],
-    [581, ["minecraft:lantern", "minecraft:copper_lantern"]],
+    [581, ["minecraft:lantern"]],
     [582, ["minecraft:soul_lantern"]],
     [583, ["minecraft:snow_bricks", "minecraft:snow_brick_stairs", "minecraft:snow_brick_slab", "minecraft:snow_brick_wall"]],
     [584, ["minecraft:campfire"]],
     [585, ["minecraft:soul_campfire"]],
-    [586, ["minecraft:oak_shelf"]]
+    [586, ["minecraft:oak_shelf"]],
+    [587, ["minecraft:spruce_shelf"]],
+    [588, ["minecraft:birch_shelf"]],
+    [589, ["minecraft:jungle_shelf"]],
+    [590, ["minecraft:acacia_shelf"]],
+    [591, ["minecraft:dark_oak_shelf"]],
+    [592, ["minecraft:mangrove_shelf"]],
+    [593, ["minecraft:cherry_shelf"]],
+    [594, ["minecraft:bamboo_shelf"]],
+    [595, ["minecraft:crimson_shelf"]],
+    [596, ["minecraft:warped_shelf"]],
+    [597, ["minecraft:pale_oak_shelf"]],
+    [598, ["minecraft:poplar_shelf"]],
+    [599, ["minecraft:copper_chest", "minecraft:waxed_copper_chest"]],
+    [600, ["minecraft:exposed_copper_chest", "minecraft:waxed_exposed_copper_chest"]],
+    [601, ["minecraft:weathered_copper_chest", "minecraft:waxed_weathered_copper_chest"]],
+    [602, ["minecraft:oxidized_copper_chest", "minecraft:waxed_oxidized_copper_chest"]],
+    [603, ["minecraft:copper_chest_top"]],
+    [604, ["minecraft:exposed_copper_chest_top"]],
+    [605, ["minecraft:weathered_copper_chest_top"]],
+    [606, ["minecraft:oxidized_copper_chest_top"]],
+    [607, ["minecraft:copper_lantern", "minecraft:waxed_copper_lantern"]],
+    [608, ["minecraft:exposed_copper_lantern", "minecraft:waxed_exposed_copper_lantern"]],
+    [609, ["minecraft:weathered_copper_lantern", "minecraft:waxed_weathered_copper_lantern"]],
+    [610, ["minecraft:oxidized_copper_lantern", "minecraft:waxed_oxidized_copper_lantern"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -1931,9 +1955,9 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.SIGN;
     } else if (typeId === "minecraft:chain") {
         shapeIndex = HOLOGRAM_SHAPE.CHAIN;
-    } else if (typeId === "minecraft:lantern" || typeId === "minecraft:soul_lantern") {
+    } else if (typeId === "minecraft:lantern" || typeId.endsWith("_lantern")) {
         shapeIndex = HOLOGRAM_SHAPE.LANTERN;
-    } else if (["minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest"].includes(typeId)) {
+    } else if (["minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest"].includes(typeId) || typeId.endsWith("copper_chest")) {
         shapeIndex = HOLOGRAM_SHAPE.CHEST;
     } else if (typeId === "minecraft:azalea" || typeId === "minecraft:flowering_azalea") {
         shapeIndex = HOLOGRAM_SHAPE.BUSH;
@@ -2177,6 +2201,11 @@ function getTextureFacesForBlock(typeId, permutation) {
         faces.multiFace = true;
     } else if (typeId === "minecraft:ender_chest") {
         faces.top = 246;
+        faces.multiFace = true;
+    } else if (typeId.endsWith("copper_chest")) {
+        const stage = typeId.replace("minecraft:", "").replace(/^waxed_/, "");
+        faces.top = { "copper_chest": 603, "exposed_copper_chest": 604,
+                      "weathered_copper_chest": 605, "oxidized_copper_chest": 606 }[stage] ?? baseIndex;
         faces.multiFace = true;
     } else if (typeId === "minecraft:barrel") {
         faces.top = 248;
@@ -2458,9 +2487,6 @@ function resolveNonFullBlockAlias(typeId) {
         [/^(exposed_|weathered_|oxidized_)?chiseled_copper$/, "minecraft:chiseled_copper"],
         [/copper_bars$/, "minecraft:iron_bars"],
         [/copper_chain$/, "minecraft:chain"],
-        [/copper_lantern$/, "minecraft:lantern"],
-        [/_shelf$/, "minecraft:oak_shelf"],
-        [/copper_chest$/, "minecraft:chest"],
         [/copper_golem_statue$/, "minecraft:copper_block"],
         [/lightning_rod$/, "minecraft:lightning_rod"],
         [/_candle_cake$/, "minecraft:cake"],
