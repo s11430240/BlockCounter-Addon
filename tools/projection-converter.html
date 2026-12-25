@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>BlockCounter 投影檔轉換工具</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.6}
+textarea{width:100%;height:140px;font-family:monospace}
+button{padding:8px 16px;margin:4px 4px 4px 0;cursor:pointer}
+.drop{border:2px dashed #888;border-radius:8px;padding:24px;text-align:center;margin:16px 0}
+.drop.over{border-color:#2a2;background:#efe}
+</style>
+</head>
+<body>
+<h1>BlockCounter 投影檔轉換工具</h1>
+<p>不用動世界資料夾：把地圖繪生成器或其他工具產出的檔案轉成投影代碼，貼回遊戲「匯入投影代碼」即可。
+支援 <b>.mcstructure</b>、<b>.litematic</b>、<b>.nbt</b>（Java 結構檔）、<b>.schem</b>（Sponge）。
+也可以把遊戲匯出的代碼轉回 .mcstructure 檔保存。</p>
+
+<div class="drop" id="drop">把檔案拖到這裡，或 <input type="file" id="file"></div>
+<p id="info"></p>
+<textarea id="code" placeholder="轉換出的 BC1. 代碼會出現在這裡；也可以把遊戲匯出的代碼貼進來轉成檔案"></textarea>
+<div>
+<button id="copy">複製代碼</button>
+<button id="downloadMc">下載 .mcstructure</button>
+<button id="downloadJson">下載 .json</button>
+</div>
+<p id="status"></p>
+
+<script>
+// ---------- NBT 讀取 (big/little endian) ----------
+function parseNBT(buffer, littleEndian) {
+  const view = new DataView(buffer);
+  let pos = 0;
+  const u8 = () => view.getUint8(pos++);
+  const i8 = () => view.getInt8(pos++);
+  const i16 = () => { const v = view.getInt16(pos, littleEndian); pos += 2; return v; };
+  const i32 = () => { const v = view.getInt32(pos, littleEndian); pos += 4; return v; };
+  const i64 = () => { const v = view.getBigInt64(pos, littleEndian); pos += 8; return v; };
+  const f32 = () => { const v = view.getFloat32(pos, littleEndian); pos += 4; return v; };
+  const f64 = () => { const v = view.getFloat64(pos, littleEndian); pos += 8; return v; };
+  const str = () => {
+    const len = littleEndian ? view.getUint16(pos, true) : view.getUint16(pos, false);
+    pos += 2;
+    const bytes = new Uint8Array(buffer, pos, len); pos += len;
+    return new TextDecoder().decode(bytes);
+  };
+  function payload(type) {
+    switch (type) {
+      case 1: return i8();
+      case 2: return i16();
+      case 3: return i32();
+      case 4: return i64();
+      case 5: return f32();
+      case 6: return f64();
+      case 7: { const n = i32(); const a = new Int8Array(buffer.slice(pos, pos + n)); pos += n; return a; }
+      case 8: return str();
+      case 9: {
+        const elemType = u8(); const n = i32(); const arr = [];
+        for (let i = 0; i < n; i++) arr.push(payload(elemType));
+        return arr;
+      }
+      case 10: {
+        const obj = {};
+        while (true) {
+          const t = u8(); if (t === 0) break;
+          const name = str(); obj[name] = payload(t);
+        }
+        return obj;
+      }
+      case 11: { const n = i32(); const a = []; for (let i = 0; i < n; i++) a.push(i32()); return a; }
+      case 12: { const n = i32(); const a = []; for (let i = 0; i < n; i++) a.push(i64()); return a; }
+      default: throw new Error("未知 NBT 類型 " + type);
+    }
+  }
+  const rootType = u8();
+  if (rootType !== 10) throw new Error("不是有效的 NBT 檔案");
+  str();
+  return payload(10);
+}
+
+// ---------- BC1 代碼 (與遊戲內相同格式) ----------
+const SHORT_KEYS = {"minecraft:cardinal_direction":"c","minecraft:facing_direction":"f","minecraft:block_face":"b","minecraft:pillar_axis":"p","upper_block_bit":"u","open_bit":"o","door_hinge_bit":"h","minecraft:vertical_half":"v","top_slot_bit":"t","upside_down_bit":"d","weirdo_direction":"w","rail_direction":"r","wood_type":"y","color":"l"};
+function compactStates(states) {
+  const out = {};
+  for (const [k, v] of Object.entries(states ?? {})) {
+    if (k.includes("connection_type") || k.endsWith("_connection")) continue;
+    out[SHORT_KEYS[k] ?? k] = v === true ? 1 : v === false ? 0 : v;
+  }
+  return out;
+}
+function encodeClipboard(clip) {
+  const palette = [], paletteIndex = new Map(), entries = [];
+  for (const b of clip.blocks) {
+    const states = compactStates(b.states);
+    const typeId = b.typeId.replace(/^minecraft:/, "");
+    const key = typeId + "\n" + JSON.stringify(states);
+    if (!paletteIndex.has(key)) { paletteIndex.set(key, palette.length); palette.push({typeId, states}); }
+    entries.push({relX:b.relX, relY:b.relY, relZ:b.relZ, palette:paletteIndex.get(key)});
+  }
+  const bytes = [];
+  const pushVarint = (v) => { let x = v >>> 0; do { let byte = x & 0x7f; x >>>= 7; if (x) byte |= 0x80; bytes.push(byte); } while (x); };
+  const pushZigzag = (v) => pushVarint((v << 1) ^ (v >> 31));
+  const header = new TextEncoder().encode(JSON.stringify({
+    size: clip.size, anchor: clip.anchor ?? {x:0,y:0,z:0}, palette }));
+  pushVarint(header.length);
+  for (const byte of header) bytes.push(byte);
+  let px = 0, py = 0, pz = 0;
+  for (const e of entries) {
+    pushZigzag(e.relX - px); pushZigzag(e.relY - py); pushZigzag(e.relZ - pz);
+    pushVarint(e.palette); px = e.relX; py = e.relY; pz = e.relZ;
+  }
+  let binary = "";
+  const arr = new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i += 8192) binary += String.fromCharCode(...arr.subarray(i, i + 8192));
+  return "BC1." + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const LONG_KEYS = Object.fromEntries(Object.entries(SHORT_KEYS).map(([l,s]) => [s,l]));
+function decodeClipboard(code) {
+  const trimmed = code.trim();
+  if (!trimmed.startsWith("BC1.")) throw new Error("代碼必須以 BC1. 開頭");
+  const b64 = trimmed.slice(4).replace(/-/g,"+").replace(/_/g,"/");
+  const binary = atob(b64 + "=".repeat((4 - b64.length % 4) % 4));
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  let pos = 0;
+  const readVarint = () => { let result = 0, shift = 0; while (true) { const byte = bytes[pos++]; result |= (byte & 0x7f) << shift; if (!(byte & 0x80)) break; shift += 7; } return result >>> 0; };
+  const readZigzag = () => { const v = readVarint(); return (v >>> 1) ^ -(v & 1); };
+  const headerLen = readVarint();
+  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(pos, pos + headerLen)));
+  pos += headerLen;
+  const blocks = []; let x = 0, y = 0, z = 0;
+  while (pos < bytes.length) {
+    x += readZigzag(); y += readZigzag(); z += readZigzag();
+    const entry = header.palette[readVarint()];
+    const states = {};
+    for (const [k, v] of Object.entries(entry.states ?? {})) {
+      const longKey = LONG_KEYS[k] ?? k;
+      states[longKey] = longKey.endsWith("_bit") && (v === 0 || v === 1) ? v === 1 : v;
+    }
+    blocks.push({relX:x, relY:y, relZ:z,
+      typeId: entry.typeId.includes(":") ? entry.typeId : "minecraft:" + entry.typeId, states});
+  }
+  return {size: header.size, anchor: header.anchor, blocks};
+}
+
+// ---------- 各格式轉剪貼簿 ----------
+function fromMcstructure(root) {
+  const size = {x: root.size[0], y: root.size[1], z: root.size[2]};
+  const palette = root.structure.palette.default.block_palette;
+  const indices = root.structure.block_indices[0];
+  const blocks = [];
+  let i = 0;
+  for (let x = 0; x < size.x; x++) for (let y = 0; y < size.y; y++) for (let z = 0; z < size.z; z++, i++) {
+    const idx = indices[i];
+    if (idx === undefined || idx < 0) continue;
+    const entry = palette[idx];
+    if (!entry || entry.name === "minecraft:air") continue;
+    blocks.push({relX:x, relY:y, relZ:z, typeId:entry.name, states:entry.states ?? {}});
+  }
+  return {size, anchor:{x:0,y:0,z:0}, blocks};
+}
+function javaStates(props) {
+  const states = {};
+  for (const [k, v] of Object.entries(props ?? {})) {
+    states[k] = v === "true" ? true : v === "false" ? false : (/^\d+$/.test(v) ? Number(v) : v);
+  }
+  return states;
+}
+function fromJavaStructure(root) {
+  const size = {x: root.size[0], y: root.size[1], z: root.size[2]};
+  const blocks = [];
+  for (const b of root.blocks) {
+    const entry = root.palette[b.state];
+    if (!entry || entry.Name === "minecraft:air") continue;
+    blocks.push({relX:b.pos[0], relY:b.pos[1], relZ:b.pos[2],
+      typeId:entry.Name, states:javaStates(entry.Properties)});
+  }
+  return {size, anchor:{x:0,y:0,z:0}, blocks};
+}
+function fromLitematic(root) {
+  const region = Object.values(root.Regions)[0];
+  const sx = Math.abs(region.Size.x), sy = Math.abs(region.Size.y), sz = Math.abs(region.Size.z);
+  const palette = region.BlockStatePalette;
+  const bits = Math.max(2, Math.ceil(Math.log2(Math.max(2, palette.length))));
+  const longs = region.BlockStates;
+  const total = sx * sy * sz;
+  const blocks = [];
+  const mask = (1n << BigInt(bits)) - 1n;
+  for (let i = 0; i < total; i++) {
+    const bitPos = BigInt(i) * BigInt(bits);
+    const longIdx = Number(bitPos / 64n);
+    const offset = Number(bitPos % 64n);
+    let value = (BigInt.asUintN(64, longs[longIdx] ?? 0n) >> BigInt(offset)) & mask;
+    if (offset + bits > 64 && longs[longIdx + 1] !== undefined) {
+      value |= (BigInt.asUintN(64, longs[longIdx + 1]) << BigInt(64 - offset)) & mask;
+    }
+    const entry = palette[Number(value)];
+    if (!entry || entry.Name === "minecraft:air") continue;
+    const x = i % sx, z = Math.floor(i / sx) % sz, y = Math.floor(i / (sx * sz));
+    blocks.push({relX:x, relY:y, relZ:z, typeId:entry.Name, states:javaStates(entry.Properties)});
+  }
+  return {size:{x:sx,y:sy,z:sz}, anchor:{x:0,y:0,z:0}, blocks};
+}
+function fromSchem(root) {
+  const size = {x: root.Width, y: root.Height, z: root.Length};
+  const paletteById = [];
+  for (const [name, id] of Object.entries(root.Palette)) paletteById[id] = name;
+  const data = root.BlockData;
+  const blocks = [];
+  let pos = 0, i = 0;
+  while (pos < data.length && i < size.x * size.y * size.z) {
+    let value = 0, shift = 0;
+    while (true) { const byte = data[pos++] & 0xff; value |= (byte & 0x7f) << shift; if (!(byte & 0x80)) break; shift += 7; }
+    const raw = paletteById[value] ?? "minecraft:air";
+    const bracket = raw.indexOf("[");
+    const name = bracket === -1 ? raw : raw.slice(0, bracket);
+    const states = {};
+    if (bracket !== -1) {
+      for (const pair of raw.slice(bracket + 1, -1).split(",")) {
+        const [k, v] = pair.split("="); states[k] = v;
+      }
+    }
+    if (name !== "minecraft:air") {
+      const x = i % size.x, z = Math.floor(i / size.x) % size.z, y = Math.floor(i / (size.x * size.z));
+      blocks.push({relX:x, relY:y, relZ:z, typeId:name, states:javaStates(states)});
+    }
+    i++;
+  }
+  return {size, anchor:{x:0,y:0,z:0}, blocks};
+}
+
+async function gunzip(buffer) {
+  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(stream).arrayBuffer();
+}
+async function fileToClipboard(file) {
+  const buffer = await file.arrayBuffer();
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".mcstructure")) return fromMcstructure(parseNBT(buffer, true));
+  const raw = await gunzip(buffer);
+  const root = parseNBT(raw, false);
+  if (name.endsWith(".litematic")) return fromLitematic(root);
+  if (name.endsWith(".schem")) return fromSchem(root);
+  return fromJavaStructure(root);
+}
+
+// ---------- 代碼轉 .mcstructure (little endian NBT 寫入) ----------
+function writeMcstructure(clip) {
+  const palette = [], paletteIndex = new Map();
+  const size = clip.size;
+  const indices = new Array(size.x * size.y * size.z).fill(-1);
+  for (const b of clip.blocks) {
+    const key = b.typeId + "\n" + JSON.stringify(b.states ?? {});
+    if (!paletteIndex.has(key)) { paletteIndex.set(key, palette.length); palette.push({name:b.typeId, states:b.states ?? {}}); }
+    indices[(b.relX * size.y + b.relY) * size.z + b.relZ] = paletteIndex.get(key);
+  }
+  const chunks = [];
+  const push = (arr) => chunks.push(new Uint8Array(arr));
+  const u8 = (v) => push([v & 0xff]);
+  const i32 = (v) => { const b = new ArrayBuffer(4); new DataView(b).setInt32(0, v, true); push(new Uint8Array(b)); };
+  const str = (s) => { const bytes = new TextEncoder().encode(s);
+    const b = new ArrayBuffer(2); new DataView(b).setUint16(0, bytes.length, true);
+    push(new Uint8Array(b)); push(bytes); };
+  const named = (type, name) => { u8(type); str(name); };
+  function writeValue(v) {
+    if (typeof v === "boolean") { u8(v ? 1 : 0); return 1; }
+    if (typeof v === "number") { i32(v); return 3; }
+    str(String(v)); return 8;
+  }
+  function writeCompound(obj) {
+    for (const [k, v] of Object.entries(obj)) {
+      const type = typeof v === "boolean" ? 1 : typeof v === "number" ? 3 : 8;
+      named(type, k); writeValue(v);
+    }
+    u8(0);
+  }
+  u8(10); str("");
+  named(3, "format_version"); i32(1);
+  named(9, "size"); u8(3); i32(3); i32(size.x); i32(size.y); i32(size.z);
+  named(10, "structure");
+    named(9, "block_indices"); u8(9); i32(2);
+      u8(3); i32(indices.length); for (const v of indices) i32(v);
+      u8(3); i32(indices.length); for (let i = 0; i < indices.length; i++) i32(-1);
+    named(9, "entities"); u8(10); i32(0);
+    named(10, "palette");
+      named(10, "default");
+        named(9, "block_palette"); u8(10); i32(palette.length);
+        for (const entry of palette) {
+          named(8, "name"); str(entry.name);
+          named(10, "states"); writeCompound(entry.states);
+          named(3, "version"); i32(18168865);
+          u8(0);
+        }
+        named(10, "block_position_data"); u8(0);
+      u8(0);
+    u8(0);
+  u8(0);
+  named(9, "structure_world_origin"); u8(3); i32(3); i32(0); i32(0); i32(0);
+  u8(0);
+  const total = chunks.reduce((sum, c) => sum + c.length, 0);
+  const out = new Uint8Array(total); let offset = 0;
+  for (const c of chunks) { out.set(c, offset); offset += c.length; }
+  return out;
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {parseNBT, encodeClipboard, decodeClipboard, fromMcstructure,
+    fromJavaStructure, fromLitematic, fromSchem, writeMcstructure};
+}
+
+// ---------- UI ----------
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  async function handleFile(file) {
+    try {
+      $("status").textContent = "轉換中…";
+      const clip = await fileToClipboard(file);
+      const code = encodeClipboard(clip);
+      $("code").value = code;
+      $("info").textContent = `${file.name}：${clip.size.x}×${clip.size.y}×${clip.size.z}，${clip.blocks.length} 個方塊，代碼 ${code.length} 字`;
+      $("status").textContent = "完成，把代碼複製到遊戲「匯入投影代碼」貼上即可。";
+    } catch (error) {
+      $("status").textContent = "轉換失敗：" + error.message;
+    }
+  }
+  $("file").addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+  const drop = $("drop");
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("over");
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  $("copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("code").value);
+    $("status").textContent = "已複製到剪貼簿。";
+  });
+  function download(bytes, filename, type) {
+    const url = URL.createObjectURL(new Blob([bytes], {type}));
+    const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+  $("downloadMc").addEventListener("click", () => {
+    try {
+      const clip = decodeClipboard($("code").value);
+      download(writeMcstructure(clip), "projection.mcstructure", "application/octet-stream");
+      $("status").textContent = `已下載 .mcstructure（${clip.blocks.length} 個方塊）。`;
+    } catch (error) { $("status").textContent = "失敗：" + error.message; }
+  });
+  $("downloadJson").addEventListener("click", () => {
+    try {
+      const clip = decodeClipboard($("code").value);
+      download(JSON.stringify(clip, null, 2), "projection.json", "application/json");
+    } catch (error) { $("status").textContent = "失敗：" + error.message; }
+  });
+}
+</script>
+</body>
+</html>

@@ -3640,19 +3640,37 @@ function openExportCodeForm(player) {
     });
 }
 
+const bcImportPartials = new Map();
+
 function openImportCodeForm(player) {
+    const partial = bcImportPartials.get(player.id) ?? "";
     const form = new ModalFormData();
     form.title("匯入投影代碼");
-    form.textField("貼上整段 BC1. 開頭的投影代碼", "BC1....");
+    form.textField(partial
+        ? `已收到 ${partial.length} 字，還沒完整，請貼上下一段（貼空白取消）`
+        : "貼上 BC1. 開頭的投影代碼；太長可以分段貼，貼完會自動匯入", "BC1....");
     safeShowForm(player, form, (res) => {
-        const code = String(res.formValues[0] ?? "").trim();
-        if (!code) return;
+        const chunk = String(res.formValues[0] ?? "").trim();
+        if (!chunk) {
+            bcImportPartials.delete(player.id);
+            return;
+        }
+        const code = partial + chunk;
         try {
             const { blocks, size } = bcApplyImportedCode(player, code);
+            bcImportPartials.delete(player.id);
             player.sendMessage(`§a[匯入] 成功！共 ${blocks.length} 個方塊（${size.x}×${size.y}×${size.z}）。`);
             player.sendMessage("§e▶ 拿「選區工具」對目標位置右鍵，即可在這個世界放下投影；或在主選單手動輸入座標。");
         } catch (error) {
-            player.sendMessage(`§c[匯入失敗] ${error.message ?? error}`);
+            // 還沒貼完整就先存著，等下一段；開頭不對才直接報錯。
+            if (code.startsWith("BC1.") && chunk.length >= 100) {
+                bcImportPartials.set(player.id, code);
+                player.sendMessage(`§e[匯入] 已收到 ${code.length} 字，還不完整，請繼續貼下一段。`);
+                openImportCodeForm(player);
+            } else {
+                bcImportPartials.delete(player.id);
+                player.sendMessage(`§c[匯入失敗] ${error.message ?? error}`);
+            }
         }
     });
 }
