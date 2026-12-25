@@ -129,7 +129,9 @@ function decodeClipboard(code) {
   const readVarint = () => { let result = 0, shift = 0; while (true) { const byte = bytes[pos++]; result |= (byte & 0x7f) << shift; if (!(byte & 0x80)) break; shift += 7; } return result >>> 0; };
   const readZigzag = () => { const v = readVarint(); return (v >>> 1) ^ -(v & 1); };
   const headerLen = readVarint();
-  const header = JSON.parse(new TextDecoder().decode(bytes.subarray(pos, pos + headerLen)));
+  let header;
+  try { header = JSON.parse(new TextDecoder().decode(bytes.subarray(pos, pos + headerLen))); }
+  catch { throw new Error("代碼不完整（開頭或結尾被截斷），請重新複製完整代碼"); }
   pos += headerLen;
   const blocks = []; let x = 0, y = 0, z = 0;
   while (pos < bytes.length) {
@@ -448,8 +450,9 @@ if (typeof document !== "undefined") {
   });
   $("downloadPack").addEventListener("click", () => {
     try {
-      const code = $("code").value.trim();
-      decodeClipboard(code);
+      let code = $("code").value.trim().replace(/\s+/g, "");
+      if (code.length < 10) throw new Error("請先貼上投影代碼");
+      if (!code.startsWith("BC1.")) code = "BC1." + code;
       download(makeImportPack(code), "BlockCounter-Import.mcpack", "application/octet-stream");
       $("status").textContent = "已下載匯入包：匯入遊戲、在世界啟用這個行為包，開 BlockCounter 主選單點「載入匯入包投影」。";
     } catch (error) { $("status").textContent = "失敗：" + error.message; }
