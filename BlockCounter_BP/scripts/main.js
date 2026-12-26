@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.20";
+const BLOCKCOUNTER_VERSION = "1.4.21";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -2030,8 +2030,9 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
 
     let finalYaw = rotatesWithFacing
         ? ((shapeIndex === HOLOGRAM_SHAPE.RAIL ? railYaw : yaw) + projectionRotation * 90) % 360 : 0;
-    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN, HOLOGRAM_SHAPE.FENCE_GATE].includes(shapeIndex)) {
+    if ([HOLOGRAM_SHAPE.DOOR, HOLOGRAM_SHAPE.TRAPDOOR_OPEN].includes(shapeIndex)) {
         // cardinal_direction 是鉸鏈軸方向，門板平面與它平行，所以要再轉 90 度。
+        // 柵欄門的幾何本來就沿 X 軸展開，與基礎朝向表一致，不需要額外 +90 (1.4.21 起移除)。
         finalYaw = (finalYaw + 90) % 360;
     }
     if ([HOLOGRAM_SHAPE.BUTTON, HOLOGRAM_SHAPE.WALL_SIGN].includes(shapeIndex)) {
