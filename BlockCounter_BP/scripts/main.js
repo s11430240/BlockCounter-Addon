@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.14";
+const BLOCKCOUNTER_VERSION = "1.4.15";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -1931,7 +1931,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = isTopHalf() ? HOLOGRAM_SHAPE.STAIRS_TOP : HOLOGRAM_SHAPE.STAIRS_BOTTOM;
     } else if (typeId.endsWith("_wall")) {
         shapeIndex = HOLOGRAM_SHAPE.WALL;
-    } else if (typeId.endsWith("_fence_gate")) {
+    } else if (typeId.endsWith("_fence_gate") || typeId === "minecraft:fence_gate") {
         shapeIndex = HOLOGRAM_SHAPE.FENCE_GATE;
     } else if (typeId.endsWith("_fence")) {
         shapeIndex = HOLOGRAM_SHAPE.FENCE;
@@ -1947,7 +1947,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.PRESSURE_PLATE;
     } else if (typeId.endsWith("_door")) {
         shapeIndex = HOLOGRAM_SHAPE.DOOR;
-    } else if (typeId.endsWith("_trapdoor")) {
+    } else if (typeId.endsWith("_trapdoor") || typeId === "minecraft:trapdoor") {
         shapeIndex = isEnabled(stateValue("open_bit", "open")) ? HOLOGRAM_SHAPE.TRAPDOOR_OPEN :
             isTopHalf() ? HOLOGRAM_SHAPE.TRAPDOOR_TOP : HOLOGRAM_SHAPE.TRAPDOOR_BOTTOM;
     } else if (typeId.endsWith("_button") || typeId === "minecraft:lever") {
@@ -1959,7 +1959,7 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.TORCH;
     } else if (typeId.endsWith("_rail") || typeId === "minecraft:rail") {
         shapeIndex = HOLOGRAM_SHAPE.RAIL;
-    } else if (typeId.endsWith("_wall_sign")) {
+    } else if (typeId.endsWith("_wall_sign") || typeId === "minecraft:wall_sign") {
         shapeIndex = HOLOGRAM_SHAPE.WALL_SIGN;
     } else if (typeId.endsWith("_sign") || typeId.endsWith("_hanging_sign")) {
         shapeIndex = HOLOGRAM_SHAPE.SIGN;
@@ -2792,7 +2792,7 @@ function clearHologramEntities(pId, player = null) {
 // 有沒有可連接的鄰居（同類、柵欄門，或近似完整方塊）。
 function hologramConnectionCategory(typeId) {
     if (typeId.endsWith("_wall")) return "wall";
-    if (typeId.endsWith("_fence_gate")) return "fence_gate";
+    if (typeId.endsWith("_fence_gate") || typeId === "minecraft:fence_gate") return "fence_gate";
     if (typeId.endsWith("_fence")) return "fence";
     if (typeId.endsWith("_pane") || typeId === "minecraft:iron_bars") return "pane";
     return null;
@@ -4902,16 +4902,18 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
     const items = [
         ["minecraft:oak_stairs", "weirdo_direction"],
         ["minecraft:torch", "torch_facing_direction"],
-        ["minecraft:oak_fence_gate", "minecraft:cardinal_direction"],
-        ["minecraft:oak_wall_sign", "minecraft:facing_direction"],
-        ["minecraft:oak_door", "minecraft:cardinal_direction"]
+        ["minecraft:fence_gate", "minecraft:cardinal_direction"],
+        ["minecraft:wall_sign", "minecraft:facing_direction"],
+        ["minecraft:wooden_door", "minecraft:cardinal_direction"]
     ];
     const dirs = ["north", "east", "south", "west"];
+    try { for (const e of dim.getEntities({ type: "minecraft:item", location: base, maxDistance: 30 })) e.remove(); } catch (e) {}
     items.forEach(([typeId, stateKey], row) => {
         dirs.forEach((dir, col) => {
             const x = base.x + col * 3, y = base.y, z = base.z + row * 4;
             try {
                 const perm = BlockPermutation.resolve(typeId, { [stateKey]: stateKey === "weirdo_direction" ? col : dir });
+                if (typeId === "minecraft:torch") { try { dim.getBlock({ x, y, z: z - 1 })?.setType("minecraft:stone"); } catch (e) {} }
                 dim.getBlock({ x, y, z })?.setPermutation(perm);
                 const shape = getHologramShape(typeId, perm, 0, null);
                 const holo = dim.spawnEntity("custom:hologram_block", { x: x + 0.5, y, z: z + 2.5 });
@@ -4928,7 +4930,7 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
         });
     });
     // 四色方位標記：北紅 東藍 南黃 西綠
-    const wool = [["minecraft:red_wool",0,-2],["minecraft:blue_wool",12,8],["minecraft:yellow_wool",0,22],["minecraft:green_wool",-2,8]];
+    const wool = [["minecraft:red_wool",4,-2],["minecraft:blue_wool",11,8],["minecraft:yellow_wool",4,19],["minecraft:green_wool",-2,8]];
     for (const [w,dx,dz] of wool) { try { dim.getBlock({x:base.x+dx,y:base.y,z:base.z+dz})?.setType(w); } catch(e){} }
     player.sendMessage("[calib] 已排出真方塊與全息投影。方位標記：北=紅 東=藍 南=黃 西=綠，請俯視截圖。");
 });
@@ -4939,7 +4941,9 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
     if (event.id === "bc:states") {
         const id = (event.message || "").trim() || "minecraft:oak_door";
         try { player.sendMessage(`[states] ${id} ${JSON.stringify(BlockPermutation.resolve(id).getAllStates())}`); }
-        catch (e) { player.sendMessage(`[states] ${id} 失敗: ${e}`); }
+        catch (e) { const kw = id.replace("minecraft:", "").split("_").pop();
+            const near = BlockTypes.getAll().map(t => t.id).filter(x => x.includes(kw)).slice(0, 15);
+            player.sendMessage(`[states] ${id} 不存在。相近ID: ${near.join(", ")}`); }
     } else if (event.id === "bc:facing") {
         const r = player.getRotation(), l = player.location;
         const dirs = ["south","southwest","west","northwest","north","northeast","east","southeast"];
