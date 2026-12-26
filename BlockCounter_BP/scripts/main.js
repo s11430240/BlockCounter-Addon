@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.18";
+const BLOCKCOUNTER_VERSION = "1.4.19";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
