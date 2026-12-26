@@ -52,6 +52,7 @@ const DEFAULT_FILTER_LIST = [
     "minecraft:deepslate",
     "minecraft:water",
     "minecraft:lava"
+];
 
 // ==========================================
 // 1-1. 方塊材質對照表 (index 必須與 RP 的
