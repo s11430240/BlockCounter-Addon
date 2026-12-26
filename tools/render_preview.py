@@ -22,7 +22,7 @@ def bone_visible(name, shape, connections):
         expr = cond.replace("query.property('custom:shape_index')", str(shape))
         expr = expr.replace("query.property('custom:multi_face')", '0')
         for d, v in connections.items():
-            expr = expr.replace(f"query.property('custom:connect_{d}')", str(v))
+            expr = expr.replace(f"query.property('custom:connection_{d}')", str(v))
         expr = expr.replace('&&', ' and ').replace('||', ' or ')
         try:
             if eval(expr, {'__builtins__': {}}, {}):
