@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.15";
+const BLOCKCOUNTER_VERSION = "1.4.16";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -4903,7 +4903,7 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
         ["minecraft:oak_stairs", "weirdo_direction"],
         ["minecraft:torch", "torch_facing_direction"],
         ["minecraft:fence_gate", "minecraft:cardinal_direction"],
-        ["minecraft:wall_sign", "minecraft:facing_direction"],
+        ["minecraft:wall_sign", "facing_direction"],
         ["minecraft:wooden_door", "minecraft:cardinal_direction"]
     ];
     const dirs = ["north", "east", "south", "west"];
@@ -4912,9 +4912,12 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
         dirs.forEach((dir, col) => {
             const x = base.x + col * 3, y = base.y, z = base.z + row * 4;
             try {
-                const perm = BlockPermutation.resolve(typeId, { [stateKey]: stateKey === "weirdo_direction" ? col : dir });
-                if (typeId === "minecraft:torch") { try { dim.getBlock({ x, y, z: z - 1 })?.setType("minecraft:stone"); } catch (e) {} }
+                const stateVal = stateKey === "weirdo_direction" ? col : stateKey === "facing_direction" ? ({north:2,south:3,west:4,east:5})[dir] : dir;
+                const perm = BlockPermutation.resolve(typeId, { [stateKey]: stateVal });
+                if (typeId === "minecraft:torch") { const off = {north:[0,1],south:[0,-1],east:[-1,0],west:[1,0]}[dir];
+                    try { dim.getBlock({ x: x + off[0], y, z: z + off[1] })?.setType("minecraft:stone"); } catch (e) {} }
                 dim.getBlock({ x, y, z })?.setPermutation(perm);
+                if (typeId === "minecraft:wooden_door") { try { dim.getBlock({ x, y: y + 1, z })?.setPermutation(BlockPermutation.resolve(typeId, { [stateKey]: stateVal, "upper_block_bit": true })); } catch (e) {} }
                 const shape = getHologramShape(typeId, perm, 0, null);
                 const holo = dim.spawnEntity("custom:hologram_block", { x: x + 0.5, y, z: z + 2.5 });
                 holo.setRotation({ x: 0, y: shape.yaw });
