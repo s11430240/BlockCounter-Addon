@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.12";
+const BLOCKCOUNTER_VERSION = "1.4.13";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -4887,3 +4887,38 @@ system.runTimeout(() => {
         notifyPlayerOfVersion(player);
     }
 }, 40);
+// ===== 校準展廳 /scriptevent bc:calib =====
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+    if (event.id !== "bc:calib" || !event.sourceEntity) return;
+    const player = event.sourceEntity;
+    const dim = player.dimension;
+    const base = { x: Math.floor(player.location.x), y: Math.floor(player.location.y), z: Math.floor(player.location.z) + 3 };
+    const items = [
+        ["minecraft:oak_stairs", "weirdo_direction"],
+        ["minecraft:torch", "torch_facing_direction"],
+        ["minecraft:oak_fence_gate", "cardinal_direction"],
+        ["minecraft:oak_wall_sign", "facing_direction"],
+        ["minecraft:oak_door", "cardinal_direction"]
+    ];
+    const dirs = ["north", "east", "south", "west"];
+    items.forEach(([typeId, stateKey], row) => {
+        dirs.forEach((dir, col) => {
+            const x = base.x + col * 3, y = base.y, z = base.z + row * 4;
+            try {
+                const perm = BlockPermutation.resolve(typeId, { [stateKey]: stateKey === "weirdo_direction" ? col : dir });
+                dim.getBlock({ x, y, z })?.setPermutation(perm);
+                const shape = getHologramShape(typeId, perm, 0, null);
+                const holo = dim.spawnEntity("custom:hologram_block", { x: x + 0.5, y, z: z + 2.5 });
+                holo.setRotation({ x: 0, y: shape.yaw });
+                holo.nameTag = `${typeId.replace("minecraft:", "")} ${dir} yaw${shape.yaw}`;
+                system.run(() => {
+                    try {
+                        holo.setProperty("custom:tex_index", getTextureIndexForBlock(typeId, perm));
+                        holo.setProperty("custom:shape_index", shape.shapeIndex);
+                    } catch (e) {}
+                });
+            } catch (e) { player.sendMessage(`[calib] ${typeId} ${dir} 失敗: ${e}`); }
+        });
+    });
+    player.sendMessage("[calib] 已排出真方塊（前排）與全息投影（後排），請俯視截圖。");
+});
