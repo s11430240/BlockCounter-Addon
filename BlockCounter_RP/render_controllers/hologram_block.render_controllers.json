@@ -679,6 +679,12 @@
         },
         {
           "chest": "query.property('custom:shape_index') == 26"
+        },
+        {
+          "shelf": "query.property('custom:shape_index') == 27"
+        },
+        {
+          "campfire": "query.property('custom:shape_index') == 28"
         }
       ],
       "textures": [
@@ -1339,6 +1345,12 @@
         },
         {
           "chest": "query.property('custom:shape_index') == 26"
+        },
+        {
+          "shelf": "query.property('custom:shape_index') == 27"
+        },
+        {
+          "campfire": "query.property('custom:shape_index') == 28"
         }
       ],
       "textures": [
@@ -1990,6 +2002,12 @@
         },
         {
           "chest": "query.property('custom:shape_index') == 26"
+        },
+        {
+          "shelf": "query.property('custom:shape_index') == 27"
+        },
+        {
+          "campfire": "query.property('custom:shape_index') == 28"
         }
       ],
       "textures": [
@@ -2641,6 +2659,12 @@
         },
         {
           "chest": "query.property('custom:shape_index') == 26"
+        },
+        {
+          "shelf": "query.property('custom:shape_index') == 27"
+        },
+        {
+          "campfire": "query.property('custom:shape_index') == 28"
         }
       ],
       "textures": [

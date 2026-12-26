@@ -56,7 +56,7 @@
           "type": "int",
           "range": [
             0,
-            26
+            28
           ],
           "default": 0,
           "client_sync": true

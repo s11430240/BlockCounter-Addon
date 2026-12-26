@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.10";
+const BLOCKCOUNTER_VERSION = "1.4.11";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -1823,6 +1823,8 @@ function blockMatchesQuery(typeId, query) {
 
 const BLOCK_ICON_OVERRIDES = {
     // 這些方塊沒有可直接當表單圖示的原版貼圖，不覆寫會顯示紫黑格子。
+    "minecraft:campfire": "textures/items/campfire",
+    "minecraft:soul_campfire": "textures/items/soul_campfire",
     "minecraft:water": "textures/items/bucket_water",
     "minecraft:flowing_water": "textures/items/bucket_water",
     "minecraft:lava": "textures/items/bucket_lava",
@@ -1882,7 +1884,9 @@ const HOLOGRAM_SHAPE = {
     WALL_TORCH: 23,
     PRESSURE_PLATE: 24,
     BUSH: 25,
-    CHEST: 26
+    CHEST: 26,
+    SHELF: 27,
+    CAMPFIRE: 28
 };
 
 const HOLOGRAM_DIRECTION_YAW = { south: 0, west: 90, north: 180, east: 270 };
@@ -1957,6 +1961,10 @@ function getHologramShape(typeId, permutation, projectionRotation, neighborConne
         shapeIndex = HOLOGRAM_SHAPE.CHAIN;
     } else if (typeId === "minecraft:lantern" || typeId.endsWith("_lantern")) {
         shapeIndex = HOLOGRAM_SHAPE.LANTERN;
+    } else if (typeId.endsWith("_shelf")) {
+        shapeIndex = HOLOGRAM_SHAPE.SHELF;
+    } else if (typeId.endsWith("campfire")) {
+        shapeIndex = HOLOGRAM_SHAPE.CAMPFIRE;
     } else if (["minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest"].includes(typeId) || typeId.endsWith("copper_chest")) {
         shapeIndex = HOLOGRAM_SHAPE.CHEST;
     } else if (typeId === "minecraft:azalea" || typeId === "minecraft:flowering_azalea") {
