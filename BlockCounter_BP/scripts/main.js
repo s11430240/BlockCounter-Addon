@@ -670,7 +670,7 @@ const BLOCK_TEXTURE_TABLE = [
     [607, ["minecraft:copper_lantern", "minecraft:waxed_copper_lantern"]],
     [608, ["minecraft:exposed_copper_lantern", "minecraft:waxed_exposed_copper_lantern"]],
     [609, ["minecraft:weathered_copper_lantern", "minecraft:waxed_weathered_copper_lantern"]],
-    [610, ["minecraft:oxidized_copper_lantern", "minecraft:waxed_oxidized_copper_lantern"]]
+    [610, ["minecraft:oxidized_copper_lantern", "minecraft:waxed_oxidized_copper_lantern"]],
     [611, ["minecraft:coarse_dirt"]],
     [612, ["minecraft:stripped_oak_log"]],
     [613, ["minecraft:stripped_spruce_log"]],

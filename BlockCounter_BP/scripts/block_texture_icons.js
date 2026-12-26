@@ -610,5 +610,11 @@ export const BLOCK_TEXTURE_ICON_PATHS = Object.freeze([
     "textures/blocks/copper_lantern",
     "textures/blocks/exposed_copper_lantern",
     "textures/blocks/weathered_copper_lantern",
-    "textures/blocks/oxidized_copper_lantern"
+    "textures/blocks/oxidized_copper_lantern",
+    "textures/blocks/coarse_dirt",
+    "textures/blocks/stripped_oak_log",
+    "textures/blocks/stripped_spruce_log",
+    "textures/blocks/stripped_birch_log",
+    "textures/blocks/stripped_jungle_log",
+    "textures/blocks/sandstone_smooth"
 ]);
