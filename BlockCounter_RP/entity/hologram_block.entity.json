@@ -617,7 +617,13 @@
         "tex_607": "textures/blocks/copper_lantern",
         "tex_608": "textures/blocks/exposed_copper_lantern",
         "tex_609": "textures/blocks/weathered_copper_lantern",
-        "tex_610": "textures/blocks/oxidized_copper_lantern"
+        "tex_610": "textures/blocks/oxidized_copper_lantern",
+        "tex_611": "textures/blocks/coarse_dirt",
+        "tex_612": "textures/blocks/stripped_oak_log",
+        "tex_613": "textures/blocks/stripped_spruce_log",
+        "tex_614": "textures/blocks/stripped_birch_log",
+        "tex_615": "textures/blocks/stripped_jungle_log",
+        "tex_616": "textures/blocks/sandstone_smooth"
       },
       "geometry": {
         "default": "geometry.hologram_cube"

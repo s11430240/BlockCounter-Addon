@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.13";
+const BLOCKCOUNTER_VERSION = "1.4.14";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -52,7 +52,6 @@ const DEFAULT_FILTER_LIST = [
     "minecraft:deepslate",
     "minecraft:water",
     "minecraft:lava"
-];
 
 // ==========================================
 // 1-1. 方塊材質對照表 (index 必須與 RP 的
@@ -68,7 +67,7 @@ const BLOCK_TEXTURE_TABLE = [
     [5, ["minecraft:polished_diorite"]],
     [6, ["minecraft:andesite", "minecraft:andesite_wall"]],
     [7, ["minecraft:polished_andesite"]],
-    [8, ["minecraft:dirt", "minecraft:coarse_dirt"]],
+    [8, ["minecraft:dirt"]],
     [9, ["minecraft:grass_block"]],
     [10, ["minecraft:cobblestone", "minecraft:cobblestone_wall"]],
     [11, ["minecraft:mossy_cobblestone", "minecraft:mossy_cobblestone_wall"]],
@@ -78,10 +77,10 @@ const BLOCK_TEXTURE_TABLE = [
     [15, ["minecraft:jungle_planks"]],
     [16, ["minecraft:acacia_planks"]],
     [17, ["minecraft:dark_oak_planks"]],
-    [18, ["minecraft:oak_log", "minecraft:stripped_oak_log"]],
-    [19, ["minecraft:spruce_log", "minecraft:stripped_spruce_log"]],
-    [20, ["minecraft:birch_log", "minecraft:stripped_birch_log"]],
-    [21, ["minecraft:jungle_log", "minecraft:stripped_jungle_log"]],
+    [18, ["minecraft:oak_log"]],
+    [19, ["minecraft:spruce_log"]],
+    [20, ["minecraft:birch_log"]],
+    [21, ["minecraft:jungle_log"]],
     [22, ["minecraft:oak_leaves"]],
     [23, ["minecraft:spruce_leaves"]],
     [24, ["minecraft:bedrock"]],
@@ -348,7 +347,7 @@ const BLOCK_TEXTURE_TABLE = [
     [285, ["minecraft:activator_rail"]],
     [286, ["minecraft:prismarine_bricks"]],
     [287, ["minecraft:dark_prismarine"]],
-    [288, ["minecraft:cut_sandstone", "minecraft:chiseled_sandstone"]],
+    [288, ["minecraft:chiseled_sandstone"]],
     [289, ["minecraft:smooth_sandstone"]],
     [290, ["minecraft:cut_red_sandstone", "minecraft:chiseled_red_sandstone"]],
     [291, ["minecraft:smooth_red_sandstone"]],
@@ -671,6 +670,12 @@ const BLOCK_TEXTURE_TABLE = [
     [608, ["minecraft:exposed_copper_lantern", "minecraft:waxed_exposed_copper_lantern"]],
     [609, ["minecraft:weathered_copper_lantern", "minecraft:waxed_weathered_copper_lantern"]],
     [610, ["minecraft:oxidized_copper_lantern", "minecraft:waxed_oxidized_copper_lantern"]]
+    [611, ["minecraft:coarse_dirt"]],
+    [612, ["minecraft:stripped_oak_log"]],
+    [613, ["minecraft:stripped_spruce_log"]],
+    [614, ["minecraft:stripped_birch_log"]],
+    [615, ["minecraft:stripped_jungle_log"]],
+    [616, ["minecraft:cut_sandstone"]]
 ];
 
 // 未知材質時使用 index 0 (RP 中的 hologram_unknown 棋盤格貼圖)
@@ -4896,9 +4901,9 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
     const items = [
         ["minecraft:oak_stairs", "weirdo_direction"],
         ["minecraft:torch", "torch_facing_direction"],
-        ["minecraft:oak_fence_gate", "cardinal_direction"],
-        ["minecraft:oak_wall_sign", "facing_direction"],
-        ["minecraft:oak_door", "cardinal_direction"]
+        ["minecraft:oak_fence_gate", "minecraft:cardinal_direction"],
+        ["minecraft:oak_wall_sign", "minecraft:facing_direction"],
+        ["minecraft:oak_door", "minecraft:cardinal_direction"]
     ];
     const dirs = ["north", "east", "south", "west"];
     items.forEach(([typeId, stateKey], row) => {
@@ -4917,8 +4922,26 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
                         holo.setProperty("custom:shape_index", shape.shapeIndex);
                     } catch (e) {}
                 });
-            } catch (e) { player.sendMessage(`[calib] ${typeId} ${dir} 失敗: ${e}`); }
+            } catch (e) { player.sendMessage(`[calib] ${typeId} ${dir} 失敗: ${e}`);
+                try { player.sendMessage(`[calib] 合法狀態: ${JSON.stringify(BlockPermutation.resolve(typeId).getAllStates())}`); } catch (e2) {} }
         });
     });
-    player.sendMessage("[calib] 已排出真方塊（前排）與全息投影（後排），請俯視截圖。");
+    // 四色方位標記：北紅 東藍 南黃 西綠
+    const wool = [["minecraft:red_wool",0,-2],["minecraft:blue_wool",12,8],["minecraft:yellow_wool",0,22],["minecraft:green_wool",-2,8]];
+    for (const [w,dx,dz] of wool) { try { dim.getBlock({x:base.x+dx,y:base.y,z:base.z+dz})?.setType(w); } catch(e){} }
+    player.sendMessage("[calib] 已排出真方塊與全息投影。方位標記：北=紅 東=藍 南=黃 西=綠，請俯視截圖。");
+});
+
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+    if (!event.sourceEntity) return;
+    const player = event.sourceEntity;
+    if (event.id === "bc:states") {
+        const id = (event.message || "").trim() || "minecraft:oak_door";
+        try { player.sendMessage(`[states] ${id} ${JSON.stringify(BlockPermutation.resolve(id).getAllStates())}`); }
+        catch (e) { player.sendMessage(`[states] ${id} 失敗: ${e}`); }
+    } else if (event.id === "bc:facing") {
+        const r = player.getRotation(), l = player.location;
+        const dirs = ["south","southwest","west","northwest","north","northeast","east","southeast"];
+        player.sendMessage(`[facing] yaw=${r.y.toFixed(1)} pitch=${r.x.toFixed(1)} 面向=${dirs[Math.round(((r.y%360)+360)%360/45)%8]} 座標=${l.x.toFixed(1)},${l.y.toFixed(1)},${l.z.toFixed(1)}`);
+    }
 });
