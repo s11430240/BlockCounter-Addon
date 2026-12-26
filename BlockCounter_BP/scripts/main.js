@@ -14,7 +14,7 @@ import {
 } from "@minecraft/server-ui";
 import { BLOCK_TEXTURE_ICON_PATHS } from "./block_texture_icons.js";
 
-const BLOCKCOUNTER_VERSION = "1.4.17";
+const BLOCKCOUNTER_VERSION = "1.4.18";
 const versionNotifiedPlayers = new Set();
 
 function notifyPlayerOfVersion(player) {
@@ -72,7 +72,7 @@ const BLOCK_TEXTURE_TABLE = [
     [9, ["minecraft:grass_block"]],
     [10, ["minecraft:cobblestone", "minecraft:cobblestone_wall"]],
     [11, ["minecraft:mossy_cobblestone", "minecraft:mossy_cobblestone_wall"]],
-    [12, ["minecraft:oak_planks"]],
+    [12, ["minecraft:oak_planks", "minecraft:fence_gate", "minecraft:wall_sign", "minecraft:standing_sign", "minecraft:trapdoor"]],
     [13, ["minecraft:spruce_planks"]],
     [14, ["minecraft:birch_planks"]],
     [15, ["minecraft:jungle_planks"]],
